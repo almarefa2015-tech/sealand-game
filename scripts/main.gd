@@ -1,0 +1,849 @@
+extends Node3D
+## Sealand: main scene. Builds the world, UI and runs the game loop.
+
+enum State { MENU, PLAYING, OVER }
+
+const NO_CELL := Vector2i(9999, 9999)
+const SAVE_PATH := "user://sealand_save.json"
+
+var eco := Economy.new()
+var state: State = State.MENU
+
+# world
+var world: Node3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var sun: DirectionalLight3D
+var lamp: OmniLight3D
+var water_mat: ShaderMaterial
+var camera: Camera3D
+var rain: GPUParticles3D
+var ghost: MeshInstance3D
+
+# grid
+var cells := {}   # Vector2i -> Dictionary {node, plat, type, fixed, ph, bld}
+var ships: Array = []
+
+# timing
+var clock := 0.0          # always running, drives waves and the sky
+var play_time := 0.0      # seconds spent playing
+var tick_acc := 0.0
+var save_acc := 0.0
+const START_TOD := 0.32
+
+# events
+var next_ship := 10.0
+var next_storm := 80.0
+var next_coup := 420.0
+var storm_left := 0
+var storm_k := 0.0
+
+# camera
+var cam_yaw := 0.8
+var cam_pitch := 0.6
+var cam_dist := 42.0
+
+# input
+var sel_tool := "solar"
+var _press_pos := Vector2.ZERO
+var _dragged := false
+
+# ui
+var stat_labels := {}
+var tool_buttons := {}
+var hint_label: Label
+var toasts: VBoxContainer
+var start_screen: Control
+var over_screen: Control
+var over_label: Label
+var hud: Control
+var bar: Control
+
+
+func _ready() -> void:
+	randomize()
+	_build_world()
+	_build_ui()
+	_reset_city()
+	_refresh_ui()
+
+
+# ============================================================== world
+
+func _build_world() -> void:
+	world = Node3D.new()
+	add_child(world)
+
+	# environment + sky
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	sky_mat = ProceduralSkyMaterial.new()
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.05
+	env.fog_enabled = true
+	env.fog_density = 0.005
+	we.environment = env
+	add_child(we)
+
+	# sun
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 110.0
+	sun.light_color = Color(1.0, 0.95, 0.85)
+	add_child(sun)
+
+	# night lamp over the platform
+	lamp = OmniLight3D.new()
+	lamp.position = Vector3(0, 7, 0)
+	lamp.omni_range = 40.0
+	lamp.light_color = Color(1.0, 0.8, 0.5)
+	lamp.light_energy = 0.0
+	add_child(lamp)
+
+	# ocean
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(900, 900)
+	plane.subdivide_width = 300
+	plane.subdivide_depth = 300
+	var water := MeshInstance3D.new()
+	water.mesh = plane
+	water_mat = ShaderMaterial.new()
+	water_mat.shader = load("res://scripts/water.gdshader")
+	water.material_override = water_mat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.extra_cull_margin = 16384.0   # vertex shader moves the surface
+	add_child(water)
+
+	# the old gas platform
+	world.add_child(Factory.make_platform())
+
+	# camera
+	camera = Camera3D.new()
+	camera.fov = 50.0
+	camera.near = 0.5
+	camera.far = 2000.0
+	add_child(camera)
+
+	# rain
+	rain = _make_rain()
+	add_child(rain)
+
+	# placement ghost
+	ghost = MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(Data.CELL - 0.3, 0.15, Data.CELL - 0.3)
+	ghost.mesh = gm
+	var gmat := StandardMaterial3D.new()
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.albedo_color = Color(0.33, 1.0, 0.53, 0.5)
+	ghost.material_override = gmat
+	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghost.visible = false
+	add_child(ghost)
+
+
+func _make_rain() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(35, 1, 35)
+	pm.direction = Vector3(0.15, -1, 0)
+	pm.spread = 2.0
+	pm.initial_velocity_min = 30.0
+	pm.initial_velocity_max = 38.0
+	pm.gravity = Vector3(0, -10, 0)
+	p.process_material = pm
+	var streak := BoxMesh.new()
+	streak.size = Vector3(0.025, 0.8, 0.025)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_color = Color(0.8, 0.88, 0.95, 0.55)
+	streak.material = sm
+	p.draw_pass_1 = streak
+	p.amount = 5000
+	p.lifetime = 1.1
+	p.position = Vector3(0, 28, 0)
+	p.visibility_aabb = AABB(Vector3(-45, -40, -45), Vector3(90, 50, 90))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false
+	return p
+
+
+func wave_h(x: float, z: float, t: float, a: float) -> float:
+	return (sin(x * 0.11 + t * 1.1) * 0.2
+		+ sin(z * 0.15 + t * 1.4) * 0.16
+		+ sin((x + z) * 0.07 + t * 0.7) * 0.2) * a
+
+
+# ============================================================== grid
+
+func _reset_city() -> void:
+	for c in cells:
+		(cells[c]["node"] as Node3D).queue_free()
+	cells.clear()
+	for s in ships:
+		(s["node"] as Node3D).queue_free()
+	ships.clear()
+	eco = Economy.new()
+	play_time = 0.0
+	tick_acc = 0.0
+	storm_left = 0
+	next_ship = 10.0
+	next_storm = 80.0
+	next_coup = 420.0 + randf() * 180.0
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			_add_cell(Vector2i(x, z), true)
+	_build(Vector2i(0, 0), "cabin")
+	cells[Vector2i(0, 0)]["fixed"] = true
+
+
+func _add_cell(c: Vector2i, is_plat: bool) -> Dictionary:
+	var g := Node3D.new()
+	g.position = Vector3(c.x * Data.CELL, 0.0, c.y * Data.CELL)
+	if not is_plat:
+		g.add_child(Factory.make_dock_cell())
+	world.add_child(g)
+	var cell := {
+		"node": g, "plat": is_plat, "type": "", "fixed": false,
+		"ph": randf() * TAU, "bld": null,
+	}
+	cells[c] = cell
+	return cell
+
+
+func _build(c: Vector2i, type: String) -> void:
+	var cell: Dictionary = cells[c]
+	var b := Factory.make(type)
+	b.position.y = 1.0 if cell["plat"] else 0.5
+	(cell["node"] as Node3D).add_child(b)
+	cell["bld"] = b
+	cell["type"] = type
+
+
+func _counts() -> Dictionary:
+	var d := {}
+	for c in cells:
+		var t: String = cells[c]["type"]
+		if t != "":
+			d[t] = int(d.get(t, 0)) + 1
+	return d
+
+
+func _has_neighbor(c: Vector2i) -> bool:
+	for off in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if cells.has(c + off):
+			return true
+	return false
+
+
+func _valid(c: Vector2i) -> bool:
+	if c == NO_CELL:
+		return false
+	match sel_tool:
+		"dock":
+			return (not cells.has(c)) and _has_neighbor(c) \
+				and absi(c.x) <= Data.GRID_LIMIT and absi(c.y) <= Data.GRID_LIMIT
+		"bulldoze":
+			if not cells.has(c):
+				return false
+			var cell: Dictionary = cells[c]
+			return cell["type"] != "" and not cell["fixed"]
+		_:
+			return cells.has(c) and cells[c]["type"] == ""
+
+
+func _act(c: Vector2i) -> void:
+	if state != State.PLAYING:
+		return
+	var def: Dictionary = Data.BUILDINGS[sel_tool]
+	if not _valid(c):
+		if sel_tool == "dock":
+			_toast("مينفعش توسع هنا")
+		elif sel_tool == "bulldoze":
+			_toast("مفيش حاجة تتهدم هنا")
+		elif cells.has(c):
+			_toast("المكان مشغول")
+		else:
+			_toast("لازم توسع الأول")
+		return
+	if eco.coins < float(def["cost"]):
+		_toast("الفلوس مش كفاية")
+		return
+	if sel_tool == "dock":
+		_add_cell(c, false)
+	elif sel_tool == "bulldoze":
+		var cell: Dictionary = cells[c]
+		eco.coins += float(Data.BUILDINGS[cell["type"]]["cost"]) * 0.5
+		(cell["bld"] as Node3D).queue_free()
+		cell["bld"] = null
+		cell["type"] = ""
+	else:
+		_build(c, sel_tool)
+	eco.coins -= float(def["cost"])
+	_refresh_ui()
+
+
+# ============================================================== game loop
+
+func _process(delta: float) -> void:
+	clock += delta
+	if state == State.PLAYING:
+		play_time += delta
+		tick_acc += delta
+		while tick_acc >= 1.0 and state == State.PLAYING:
+			tick_acc -= 1.0
+			_tick()
+		save_acc += delta
+		if save_acc >= 20.0:
+			save_acc = 0.0
+			_save()
+	elif state == State.MENU:
+		cam_yaw += delta * 0.08
+
+	var target := 1.0 if storm_left > 0 else 0.0
+	storm_k += (target - storm_k) * minf(1.0, delta * 0.8)
+
+	_update_sky()
+	_update_water()
+	_update_cells()
+	_update_ships(delta)
+	_update_camera()
+	rain.emitting = storm_k > 0.3
+
+
+func _tick() -> void:
+	var counts := _counts()
+	for m in eco.tick(counts):
+		_toast(m)
+	if eco.pop <= 0:
+		_game_over()
+		return
+
+	next_ship -= 1.0
+	if next_ship <= 0.0:
+		next_ship = 18.0 + randf() * 10.0
+		_spawn_ship("trade")
+
+	next_coup -= 1.0
+	if next_coup <= 0.0:
+		next_coup = 360.0 + randf() * 180.0
+		_spawn_ship("merc")
+
+	if storm_left > 0:
+		storm_left -= 1
+		if storm_left == 0:
+			_storm_end()
+	else:
+		next_storm -= 1.0
+		if next_storm <= 0.0:
+			storm_left = 14
+			next_storm = 70.0 + randf() * 30.0
+			_toast("عاصفة جاية! امسك نفسك")
+	_refresh_ui()
+
+
+func _storm_end() -> void:
+	_toast("العاصفة عدّت")
+	var docks: Array = []
+	for c in cells:
+		if not cells[c]["plat"]:
+			docks.append(c)
+	if docks.size() > 0 and randf() < 0.4:
+		var c: Vector2i = docks[randi() % docks.size()]
+		(cells[c]["node"] as Node3D).queue_free()
+		cells.erase(c)
+		_toast("العاصفة شالت رصيف!")
+
+
+func _game_over() -> void:
+	state = State.OVER
+	DirAccess.remove_absolute(SAVE_PATH)
+	var days := 1 + int(play_time / Data.DAY_LENGTH)
+	over_label.text = "عشت %d يوم" % days
+	over_screen.visible = true
+	hud.visible = false
+	bar.visible = false
+
+
+func _tod() -> float:
+	return fposmod(START_TOD + clock / Data.DAY_LENGTH, 1.0)
+
+
+func _update_sky() -> void:
+	var e := (_tod() - 0.25) * TAU          # sun elevation angle
+	var s := sin(e)
+	var daylight := smoothstep(-0.12, 0.25, s)
+	sun.rotation = Vector3(-e, deg_to_rad(35.0), 0.0)
+	sun.light_energy = clampf(s, 0.0, 1.0) * 2.0 * (1.0 - 0.65 * storm_k)
+
+	var day_top := Color(0.17, 0.41, 0.74)
+	var day_hor := Color(0.66, 0.83, 0.91)
+	var night_top := Color(0.008, 0.015, 0.05)
+	var night_hor := Color(0.03, 0.05, 0.1)
+	var dusk_hor := Color(0.95, 0.48, 0.28)
+	var storm_top := Color(0.26, 0.29, 0.32)
+	var storm_hor := Color(0.42, 0.47, 0.5)
+
+	var top := night_top.lerp(day_top, daylight)
+	var hor := night_hor.lerp(day_hor, daylight)
+	var dim := 0.25 + 0.75 * daylight
+	top = top.lerp(storm_top * dim, storm_k)
+	hor = hor.lerp(storm_hor * dim, storm_k)
+	var dusk := clampf(1.0 - absf(s) * 4.0, 0.0, 1.0) * (1.0 - storm_k)
+	hor = hor.lerp(dusk_hor, dusk * 0.65)
+
+	sky_mat.sky_top_color = top
+	sky_mat.sky_horizon_color = hor
+	sky_mat.ground_horizon_color = hor
+	sky_mat.ground_bottom_color = night_hor.lerp(hor, 0.5)
+	env.fog_light_color = hor
+	env.fog_density = 0.005 + 0.012 * storm_k
+	env.ambient_light_energy = lerpf(0.3, 1.0, daylight) * (1.0 - 0.3 * storm_k)
+	lamp.light_energy = (1.0 - daylight) * 2.5
+
+	water_mat.set_shader_parameter("sky_tint", hor)
+	water_mat.set_shader_parameter("daylight", daylight)
+
+
+func _update_water() -> void:
+	water_mat.set_shader_parameter("game_time", clock)
+	water_mat.set_shader_parameter("storm", storm_k)
+
+
+func _update_cells() -> void:
+	var a := 1.0 + 1.6 * storm_k
+	for c in cells:
+		var cell: Dictionary = cells[c]
+		if not cell["plat"]:
+			var n: Node3D = cell["node"]
+			n.position.y = wave_h(c.x * Data.CELL, c.y * Data.CELL, clock, a) * 0.7 \
+				+ sin(clock * 1.3 + float(cell["ph"])) * 0.03
+
+
+func _update_camera() -> void:
+	var cp := cos(cam_pitch) * cam_dist
+	var pos := Vector3(sin(cam_yaw) * cp, sin(cam_pitch) * cam_dist + 1.0, cos(cam_yaw) * cp)
+	if storm_k > 0.5:
+		pos += Vector3(sin(clock * 9.0), sin(clock * 11.0), 0.0) * 0.04 * storm_k
+	camera.position = pos
+	camera.look_at(Vector3(0, 1, 0), Vector3.UP)
+
+
+# ============================================================== ships
+
+func _spawn_ship(kind: String) -> void:
+	var a := randf() * TAU
+	var n := Factory.make_ship(kind == "merc")
+	n.position = Vector3(cos(a) * 130.0, 0.0, sin(a) * 130.0)
+	world.add_child(n)
+	ships.append({
+		"node": n, "kind": kind, "state": "in", "t": 0.0, "a": a,
+		"target": Vector3(cos(a) * 23.0, 0.0, sin(a) * 23.0),
+	})
+	if kind == "merc":
+		_toast("مراكب غريبة بتقرّب... جهّز حرس")
+	else:
+		_toast("سفينة جاية ناحيتك")
+
+
+func _update_ships(delta: float) -> void:
+	var a := 1.0 + 1.6 * storm_k
+	for i in range(ships.size() - 1, -1, -1):
+		var s: Dictionary = ships[i]
+		var n: Node3D = s["node"]
+		var st: String = s["state"]
+		var tgt: Vector3 = s["target"]
+		if st == "out":
+			var ang: float = s["a"]
+			tgt = Vector3(cos(ang) * 130.0, 0.0, sin(ang) * 130.0)
+		var d := Vector3(tgt.x - n.position.x, 0.0, tgt.z - n.position.z)
+		var dist := d.length()
+
+		if st != "dock" and dist > 0.01:
+			var speed := 8.0 if st == "in" else 6.0
+			var step := minf(dist, delta * speed)
+			n.position += d / dist * step
+			n.rotation.y = atan2(-d.z, d.x)
+
+		if st == "in" and dist < 0.6:
+			s["state"] = "dock"
+			s["t"] = 6.0
+		elif st == "dock":
+			s["t"] = float(s["t"]) - delta
+			if float(s["t"]) <= 0.0:
+				_ship_arrived(s)
+				s["state"] = "out"
+		elif st == "out" and dist < 1.0:
+			n.queue_free()
+			ships.remove_at(i)
+			continue
+
+		n.position.y = wave_h(n.position.x, n.position.z, clock, a) * 0.8 - 0.1
+		n.rotation.z = sin(clock * 1.2 + float(i)) * 0.03
+
+
+func _ship_arrived(s: Dictionary) -> void:
+	var counts := _counts()
+	if s["kind"] == "merc":
+		_resolve_coup(counts)
+		return
+	var r := eco.ship_pay(counts)
+	_toast("السفينة رست: +%d" % int(r["earned"]))
+	if int(r["fine"]) > 0:
+		_toast("البحرية فرضت غرامة %d" % int(r["fine"]))
+	_refresh_ui()
+
+
+## Inspired by the 1978 attempted coup against the real Sealand.
+func _resolve_coup(counts: Dictionary) -> void:
+	if int(counts.get("guard", 0)) >= 2:
+		eco.coins += 60.0
+		_toast("الحرس صدّ المرتزقة وخدت غنيمة 60")
+	else:
+		var loss := roundi(eco.coins * 0.6)
+		eco.coins -= loss
+		var leave := maxi(0, mini(2, eco.pop - 1))
+		eco.pop -= leave
+		_toast("المرتزقة هجموا! خسرت %d وسكان مشيوا" % loss)
+	_refresh_ui()
+
+
+# ============================================================== input
+
+func _cell_at(pos: Vector2) -> Vector2i:
+	var from := camera.project_ray_origin(pos)
+	var dir := camera.project_ray_normal(pos)
+	var hit: Variant = Plane(Vector3.UP, 0.5).intersects_ray(from, dir)
+	if hit == null:
+		return NO_CELL
+	var p: Vector3 = hit
+	return Vector2i(roundi(p.x / Data.CELL), roundi(p.z / Data.CELL))
+
+
+func _update_ghost(pos: Vector2) -> void:
+	if state != State.PLAYING:
+		ghost.visible = false
+		return
+	var c := _cell_at(pos)
+	if c == NO_CELL:
+		ghost.visible = false
+		return
+	ghost.visible = true
+	ghost.position = Vector3(c.x * Data.CELL, 0.8, c.y * Data.CELL)
+	var mat := ghost.material_override as StandardMaterial3D
+	mat.albedo_color = Color(0.33, 1.0, 0.53, 0.5) if _valid(c) else Color(1.0, 0.33, 0.27, 0.5)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		match mb.button_index:
+			MOUSE_BUTTON_LEFT:
+				if mb.pressed:
+					_press_pos = mb.position
+					_dragged = false
+				elif not _dragged:
+					_act(_cell_at(mb.position))
+			MOUSE_BUTTON_WHEEL_UP:
+				cam_dist = clampf(cam_dist * 0.92, 14.0, 90.0)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				cam_dist = clampf(cam_dist * 1.08, 14.0, 90.0)
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		var orbit_btn: bool = (mm.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0
+		var left: bool = (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
+		if left and mm.position.distance_to(_press_pos) > 6.0:
+			_dragged = true
+		if orbit_btn or (left and _dragged):
+			cam_yaw -= mm.relative.x * 0.006
+			cam_pitch = clampf(cam_pitch + mm.relative.y * 0.005, 0.15, 1.35)
+		else:
+			_update_ghost(mm.position)
+	elif event is InputEventMagnifyGesture:
+		var mg := event as InputEventMagnifyGesture
+		cam_dist = clampf(cam_dist / maxf(mg.factor, 0.1), 14.0, 90.0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and state == State.PLAYING:
+		_save()
+
+
+# ============================================================== save / load
+
+func _save() -> void:
+	var arr: Array = []
+	for c in cells:
+		var cell: Dictionary = cells[c]
+		arr.append({"x": c.x, "z": c.y, "plat": cell["plat"], "type": cell["type"]})
+	var d := {
+		"eco": eco.to_dict(), "cells": arr, "clock": clock, "play": play_time,
+		"next_ship": next_ship, "next_storm": next_storm, "next_coup": next_coup,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d))
+
+
+func _load() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+
+	_reset_city()
+	# drop the default cells and rebuild exactly what was saved
+	for c in cells:
+		(cells[c]["node"] as Node3D).queue_free()
+	cells.clear()
+	eco.from_dict(d.get("eco", {}))
+	for item in d.get("cells", []):
+		var c := Vector2i(int(item["x"]), int(item["z"]))
+		_add_cell(c, bool(item["plat"]))
+		var t := str(item["type"])
+		if t != "":
+			_build(c, t)
+			if t == "cabin":
+				cells[c]["fixed"] = true
+	clock = float(d.get("clock", clock))
+	play_time = float(d.get("play", 0.0))
+	next_ship = float(d.get("next_ship", 10.0))
+	next_storm = float(d.get("next_storm", 80.0))
+	next_coup = float(d.get("next_coup", 420.0))
+	return true
+
+
+# ============================================================== ui
+
+func _panel_style(color: Color = Color(0.035, 0.1, 0.14, 0.78), radius: int = 10) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(radius)
+	s.border_color = Color(1, 1, 1, 0.16)
+	s.set_border_width_all(1)
+	s.set_content_margin_all(8)
+	return s
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+
+	# --- top bar: resources
+	hud = HBoxContainer.new()
+	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hud.offset_top = 8.0
+	hud.offset_bottom = 70.0
+	(hud as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_theme_constant_override("separation", 6)
+	root.add_child(hud)
+	for key in ["coins", "food", "water", "energy", "pop", "att", "day"]:
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", _panel_style())
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := Label.new()
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pc.add_child(l)
+		hud.add_child(pc)
+		stat_labels[key] = l
+
+	# --- toasts
+	toasts = VBoxContainer.new()
+	toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toasts.offset_top = 84.0
+	toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toasts.add_theme_constant_override("separation", 6)
+	root.add_child(toasts)
+
+	# --- bottom bar: tools
+	bar = VBoxContainer.new()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -120.0
+	bar.offset_bottom = -8.0
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bar)
+
+	hint_label = Label.new()
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	hint_label.add_theme_constant_override("outline_size", 6)
+	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(hint_label)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(row)
+
+	var group := ButtonGroup.new()
+	for id in Data.ORDER:
+		var def: Dictionary = Data.BUILDINGS[id]
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_NONE
+		var cost := int(def["cost"])
+		b.text = str(def["name"]) if cost == 0 else "%s\n%d" % [def["name"], cost]
+		b.custom_minimum_size = Vector2(84, 58)
+		b.add_theme_stylebox_override("normal", _panel_style())
+		b.add_theme_stylebox_override("hover", _panel_style(Color(0.08, 0.18, 0.24, 0.85)))
+		b.add_theme_stylebox_override("pressed", _panel_style(Color(0.45, 0.33, 0.08, 0.9)))
+		b.add_theme_stylebox_override("hover_pressed", _panel_style(Color(0.5, 0.37, 0.1, 0.9)))
+		b.pressed.connect(_select_tool.bind(id))
+		if id == sel_tool:
+			b.button_pressed = true
+		row.add_child(b)
+		tool_buttons[id] = b
+
+	# --- start screen
+	start_screen = _make_overlay(Color(0.02, 0.07, 0.1, 0.55))
+	var vb := start_screen.get_child(0).get_child(0) as VBoxContainer
+	_overlay_label(vb, "سيلاند", 110)
+	_overlay_label(vb, "مدينة وسط البحر", 28, Color(0.95, 0.72, 0.29))
+	var story := _overlay_label(vb, "1967. منصة حربية قديمة مهجورة في المياه الدولية، ومفيش دولة بتملكها. خدها، صلّحها، ووسّعها بأرصفة عائمة. ازرع، ربّي دواجن وسمك، واخدم السفن العابرة. وخد بالك من العواصف ومن عيون الدول ومن المرتزقة.", 18)
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.custom_minimum_size = Vector2(560, 0)
+	var play := _overlay_button(vb, "أعلن استقلالك")
+	play.pressed.connect(_on_new_game)
+	if FileAccess.file_exists(SAVE_PATH):
+		var cont := _overlay_button(vb, "كمّل اللعبة المحفوظة")
+		cont.pressed.connect(_on_continue)
+	root.add_child(start_screen)
+
+	# --- game over screen
+	over_screen = _make_overlay(Color(0.02, 0.05, 0.08, 0.8))
+	var vb2 := over_screen.get_child(0).get_child(0) as VBoxContainer
+	_overlay_label(vb2, "انتهت المدينة", 72)
+	over_label = _overlay_label(vb2, "", 28, Color(0.95, 0.72, 0.29))
+	_overlay_label(vb2, "السكان مشيوا بعد ما الأكل أو المية خلصت.", 18)
+	var again := _overlay_button(vb2, "ابدأ من جديد")
+	again.pressed.connect(_on_new_game)
+	over_screen.visible = false
+	root.add_child(over_screen)
+
+	hud.visible = false
+	bar.visible = false
+
+
+func _make_overlay(color: Color) -> Control:
+	var ov := ColorRect.new()
+	ov.color = color
+	ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ov.add_child(cc)
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	cc.add_child(vb)
+	return ov
+
+
+func _overlay_label(parent: Control, text: String, size: int, color: Color = Color.WHITE) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("outline_size", 8)
+	parent.add_child(l)
+	return l
+
+
+func _overlay_button(parent: Control, text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(260, 56)
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_stylebox_override("normal", _panel_style(Color(0.82, 0.38, 0.23), 14))
+	b.add_theme_stylebox_override("hover", _panel_style(Color(0.9, 0.45, 0.28), 14))
+	b.add_theme_stylebox_override("pressed", _panel_style(Color(0.7, 0.3, 0.18), 14))
+	parent.add_child(b)
+	return b
+
+
+func _on_new_game() -> void:
+	_reset_city()
+	_start_playing()
+	_toast("ابدأ بألواح شمسية وتحلية مية")
+
+
+func _on_continue() -> void:
+	if _load():
+		_start_playing()
+		_toast("رجعت لمدينتك")
+	else:
+		_on_new_game()
+
+
+func _start_playing() -> void:
+	state = State.PLAYING
+	start_screen.visible = false
+	over_screen.visible = false
+	hud.visible = true
+	bar.visible = true
+	cam_dist = 42.0
+	_refresh_ui()
+
+
+func _select_tool(id: String) -> void:
+	sel_tool = id
+	_refresh_ui()
+
+
+func _refresh_ui() -> void:
+	var counts := _counts()
+	var cap := eco.capacity(counts)
+	stat_labels["coins"].text = "الفلوس\n%d" % int(eco.coins)
+	stat_labels["food"].text = "الأكل %d\n%+.1f" % [int(eco.food), eco.rate_food]
+	stat_labels["water"].text = "المية %d\n%+.1f" % [int(eco.water), eco.rate_water]
+	stat_labels["energy"].text = "الكهربا %d\n%+.1f" % [int(eco.energy), eco.rate_energy]
+	stat_labels["pop"].text = "السكان\n%d/%d" % [eco.pop, cap]
+	stat_labels["att"].text = "اهتمام الدول\n%d%%" % int(eco.attention)
+	stat_labels["day"].text = "اليوم\n%d" % (1 + int(play_time / Data.DAY_LENGTH))
+	for id in tool_buttons:
+		var b: Button = tool_buttons[id]
+		b.modulate.a = 0.5 if float(Data.BUILDINGS[id]["cost"]) > eco.coins else 1.0
+	var def: Dictionary = Data.BUILDINGS[sel_tool]
+	hint_label.text = "%s: %s" % [def["name"], def["desc"]]
+
+
+func _toast(msg: String) -> void:
+	var l := Label.new()
+	l.text = msg
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_stylebox_override("normal", _panel_style(Color(0, 0, 0, 0.72)))
+	toasts.add_child(l)
+	if toasts.get_child_count() > 3:
+		toasts.get_child(0).queue_free()
+	var tw := l.create_tween()
+	tw.tween_interval(3.0)
+	tw.tween_property(l, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(l.queue_free)
