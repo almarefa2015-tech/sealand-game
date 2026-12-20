@@ -4,7 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/**', 'scenes/**', 'tests/shots.gd', 'project.godot', 'assets/**', 'tools/**', '.github/workflows/shots.yml']
+    paths: ['scripts/**', 'scenes/**', 'tests/shots.gd', 'project.godot', '.github/workflows/shots.yml']
+  workflow_run:
+    workflows: ["Optimize models"]
+    types: [completed]
 
 permissions:
   contents: write
@@ -16,14 +19,12 @@ jobs:
       image: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Install software OpenGL
         run: |
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 > /dev/null
-      - name: Optimize raw models
-        run: |
-          apt-get install -y -qq nodejs npm > /dev/null
-          ./tools/optimize.sh
       - name: Render
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
