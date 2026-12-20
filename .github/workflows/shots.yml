@@ -1,0 +1,35 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install software OpenGL
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 > /dev/null
+      - name: Render
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          export SHOTS_DIR=$GITHUB_WORKSPACE/shots
+          godot --headless --import > /dev/null 2>&1 || true
+          xvfb-run -a -s "-screen 0 1300x740x24" timeout 900 godot --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x720 --script res://tests/shots.gd 2>&1 | grep -v "^$" | tail -60
+          ls -la $SHOTS_DIR
+      - name: Publish to shots branch
+        run: |
+          git config --global --add safe.directory '*'
+          cd shots
+          git init -q -b shots
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -q -m "shots ${{ github.run_number }}"
+          git push -f -q https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} shots

@@ -1,0 +1,32 @@
+name: Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Import project
+        run: |
+          godot --headless --import 2>&1 | tee import.log || true
+          if grep -qE "SCRIPT ERROR|Parse Error|Compile Error|SHADER ERROR" import.log; then
+            echo "::error::GDScript or shader errors found"
+            grep -E -B1 -A3 "SCRIPT ERROR|Parse Error|Compile Error|SHADER ERROR" import.log | head -60
+            exit 1
+          fi
+
+      - name: Smoke test
+        run: |
+          timeout 300 godot --headless --script res://tests/smoke.gd 2>&1 | tee smoke.log || true
+          if grep -qE "SCRIPT ERROR|Parse Error" smoke.log || ! grep -q "SMOKE RESULT: OK" smoke.log; then
+            echo "::error::Smoke test failed"
+            grep -E "FAIL|ERROR|Parse" smoke.log | head -40
+            exit 1
+          fi
