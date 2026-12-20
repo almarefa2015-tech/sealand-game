@@ -80,12 +80,14 @@ func _build_world() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sun_angle_max = 8.0
+	sky_mat.sun_curve = 0.3
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
@@ -422,7 +424,8 @@ func _update_sky() -> void:
 	sky_mat.ground_bottom_color = night_hor.lerp(hor, 0.5)
 	env.fog_light_color = hor
 	env.fog_density = 0.005 + 0.012 * storm_k
-	env.ambient_light_energy = lerpf(0.5, 0.8, daylight) * (1.0 - 0.3 * storm_k)
+	env.ambient_light_color = top.lerp(hor, 0.5)
+	env.ambient_light_energy = lerpf(0.6, 0.75, daylight) * (1.0 - 0.3 * storm_k)
 	lamp.light_energy = (1.0 - daylight) * 2.5
 
 	water_mat.set_shader_parameter("sky_tint", hor)
