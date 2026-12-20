@@ -60,6 +60,16 @@ var over_label: Label
 var hud: Control
 var bar: Control
 
+# guided quests
+var quests := Quests.new()
+var quest_panel: PanelContainer
+var quest_title: Label
+var quest_bar: ProgressBar
+var quest_tip: Label
+var pointer: HandPointer
+var popup: Control
+var popup_label: Label
+
 
 func _ready() -> void:
 	randomize()
@@ -207,6 +217,7 @@ func _reset_city() -> void:
 		(s["node"] as Node3D).queue_free()
 	ships.clear()
 	eco = Economy.new()
+	quests = Quests.new()
 	play_time = 0.0
 	tick_acc = 0.0
 	storm_left = 0
@@ -279,6 +290,9 @@ func _act(c: Vector2i) -> void:
 	if state != State.PLAYING:
 		return
 	var def: Dictionary = Data.BUILDINGS[sel_tool]
+	if not quests.is_unlocked(sel_tool):
+		_toast("المبنى ده لسه مقفول، كمّل المهام")
+		return
 	if not _valid(c):
 		if sel_tool == "dock":
 			_toast("مينفعش توسع هنا")
@@ -332,6 +346,7 @@ func _process(delta: float) -> void:
 	_update_ships(delta)
 	_update_camera()
 	rain.emitting = storm_k > 0.3
+	_update_pointer()
 
 
 func _tick() -> void:
@@ -386,6 +401,7 @@ func _game_over() -> void:
 	over_screen.visible = true
 	hud.visible = false
 	bar.visible = false
+	quest_panel.visible = false
 
 
 func _tod() -> float:
@@ -642,6 +658,7 @@ func _load() -> bool:
 	next_ship = float(d.get("next_ship", 10.0))
 	next_storm = float(d.get("next_storm", 80.0))
 	next_coup = float(d.get("next_coup", 420.0))
+	quests.from_dict(d.get("quests", {}))
 	return true
 
 
@@ -687,7 +704,7 @@ func _build_ui() -> void:
 	# --- toasts
 	toasts = VBoxContainer.new()
 	toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	toasts.offset_top = 84.0
+	toasts.offset_top = 160.0
 	toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toasts.add_theme_constant_override("separation", 6)
@@ -733,6 +750,57 @@ func _build_ui() -> void:
 			b.button_pressed = true
 		row.add_child(b)
 		tool_buttons[id] = b
+
+	# --- quest panel (top centre, under the resources)
+	quest_panel = PanelContainer.new()
+	quest_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.05, 0.13, 0.2, 0.88), 14))
+	quest_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	quest_panel.offset_top = 76.0
+	quest_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	quest_panel.custom_minimum_size = Vector2(380, 0)
+	quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var qv := VBoxContainer.new()
+	qv.add_theme_constant_override("separation", 4)
+	qv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quest_panel.add_child(qv)
+	quest_title = Label.new()
+	quest_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quest_title.add_theme_font_size_override("font_size", 20)
+	quest_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	qv.add_child(quest_title)
+	quest_bar = ProgressBar.new()
+	quest_bar.custom_minimum_size = Vector2(0, 22)
+	quest_bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.35, 0.85, 0.4)
+	fill.set_corner_radius_all(8)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0, 0, 0, 0.5)
+	back.set_corner_radius_all(8)
+	quest_bar.add_theme_stylebox_override("fill", fill)
+	quest_bar.add_theme_stylebox_override("background", back)
+	qv.add_child(quest_bar)
+	quest_tip = Label.new()
+	quest_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quest_tip.add_theme_font_size_override("font_size", 15)
+	quest_tip.modulate = Color(1, 1, 1, 0.85)
+	qv.add_child(quest_tip)
+	root.add_child(quest_panel)
+
+	# --- pointing hand
+	pointer = HandPointer.new()
+	pointer.visible = false
+	root.add_child(pointer)
+
+	# --- "new feature unlocked" popup
+	popup = _make_overlay(Color(0.0, 0.03, 0.06, 0.6))
+	var pvb := popup.get_child(0).get_child(0) as VBoxContainer
+	_overlay_label(pvb, "ميزة جديدة اتفتحت!", 44, Color(1.0, 0.85, 0.35))
+	popup_label = _overlay_label(pvb, "", 30)
+	var pok := _overlay_button(pvb, "تمام")
+	pok.pressed.connect(func(): popup.visible = false)
+	popup.visible = false
+	root.add_child(popup)
 
 	# --- start screen
 	start_screen = _make_overlay(Color(0.02, 0.07, 0.1, 0.55))
@@ -805,7 +873,7 @@ func _overlay_button(parent: Control, text: String) -> Button:
 func _on_new_game() -> void:
 	_reset_city()
 	_start_playing()
-	_toast("ابدأ بألواح شمسية وتحلية مية")
+	_toast("اتبع المهام اللي فوق")
 
 
 func _on_continue() -> void:
@@ -822,6 +890,7 @@ func _start_playing() -> void:
 	over_screen.visible = false
 	hud.visible = true
 	bar.visible = true
+	popup.visible = false
 	cam_dist = 42.0
 	_refresh_ui()
 
@@ -831,7 +900,67 @@ func _select_tool(id: String) -> void:
 	_refresh_ui()
 
 
+func _quest_stats() -> Dictionary:
+	var d := _counts()
+	var docks := 0
+	for c in cells:
+		if not cells[c]["plat"]:
+			docks += 1
+	d["dock"] = docks
+	d["pop"] = eco.pop
+	d["day"] = 1 + int(play_time / Data.DAY_LENGTH)
+	return d
+
+
+func _check_quests() -> void:
+	if state != State.PLAYING:
+		return
+	var q := quests.try_complete(_quest_stats())
+	if q.is_empty():
+		return
+	eco.coins += float(q["reward"])
+	_toast("خلصت المهمة! +%d فلوس" % int(q["reward"]))
+	var names: Array = []
+	for id in q["unlock"]:
+		names.append(str(Data.BUILDINGS[id]["name"]))
+	if not names.is_empty():
+		popup_label.text = "اتفتح: " + "، ".join(names)
+		popup.visible = true
+	_save()
+
+
+func _update_quest_ui(stats: Dictionary) -> void:
+	quest_panel.visible = state == State.PLAYING and not quests.done()
+	if quests.done():
+		return
+	var q := quests.current()
+	var cur := quests.value(q, stats)
+	quest_title.text = "المهمة %d: %s  (%d/%d)   +%d" % [
+		quests.index + 1, q["text"], cur, int(q["n"]), int(q["reward"])]
+	quest_bar.max_value = float(q["n"])
+	quest_bar.value = float(cur)
+	var tool_id := str(q["tool"])
+	if tool_id != "" and sel_tool != tool_id:
+		quest_tip.text = "اختار «%s» من الشريط اللي تحت" % Data.BUILDINGS[tool_id]["name"]
+	else:
+		quest_tip.text = str(q["tip"])
+
+
+func _update_pointer() -> void:
+	var want := false
+	if state == State.PLAYING and not quests.done() and not popup.visible:
+		var tool_id := str(quests.current()["tool"])
+		if tool_id != "" and sel_tool != tool_id and tool_buttons.has(tool_id):
+			var b: Button = tool_buttons[tool_id]
+			if b.is_visible_in_tree():
+				var bob := absf(sin(clock * 4.0)) * 14.0
+				pointer.position = b.global_position + Vector2(b.size.x * 0.5, -6.0 - bob)
+				want = true
+	pointer.visible = want
+
+
 func _refresh_ui() -> void:
+	_check_quests()
 	var counts := _counts()
 	var cap := eco.capacity(counts)
 	stat_labels["coins"].text = "الفلوس\n%d" % int(eco.coins)
@@ -843,7 +972,9 @@ func _refresh_ui() -> void:
 	stat_labels["day"].text = "اليوم\n%d" % (1 + int(play_time / Data.DAY_LENGTH))
 	for id in tool_buttons:
 		var b: Button = tool_buttons[id]
+		b.visible = quests.is_unlocked(id)
 		b.modulate.a = 0.5 if float(Data.BUILDINGS[id]["cost"]) > eco.coins else 1.0
+	_update_quest_ui(_quest_stats())
 	var def: Dictionary = Data.BUILDINGS[sel_tool]
 	hint_label.text = "%s: %s" % [def["name"], def["desc"]]
 

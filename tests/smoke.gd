@@ -21,6 +21,20 @@ func _initialize() -> void:
 
 	main._on_new_game()
 	main.eco.coins = 100000.0
+	# quests: only solar is unlocked at first, and a locked tool must be refused
+	check("quest starts at 0", main.quests.index == 0 and not main.quests.is_unlocked("hotel"))
+	main.sel_tool = "hotel"
+	main._act(Vector2i(1, 1))
+	check("locked building refused", main.cells[Vector2i(1, 1)]["type"] == "")
+	main.sel_tool = "solar"
+	main._act(Vector2i(1, 1))
+	main._refresh_ui()
+	check("quest 1 completes", main.quests.index == 1 and main.quests.is_unlocked("desal"))
+	main._act(Vector2i(1, 1))
+	main.quests.unlock_all()
+	main.eco.coins = 100000.0
+	main.sel_tool = "bulldoze"
+	main._act(Vector2i(1, 1))
 	check("start playing", main.state == main.State.PLAYING)
 	check("3x3 platform", main.cells.size() == 9)
 
