@@ -71,6 +71,23 @@ func _initialize() -> void:
 	check("loaded cells", main.cells.size() == cells_before)
 	check("loaded coins", is_equal_approx(main.eco.coins, coins_before))
 
+	# GLB auto-fit helper: bounds of a box scaled and moved inside a parent
+	var holder := Node3D.new()
+	holder.position = Vector3(5, 0, 0)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(10, 20, 5)
+	mi.mesh = bm
+	mi.scale = Vector3(2, 1, 1)
+	holder.add_child(mi)
+	var res: Array = [null]
+	Factory._merge_aabb(holder, Transform3D.IDENTITY, res)
+	var bb: AABB = res[0]
+	check("glb bounds size", bb.size.is_equal_approx(Vector3(20, 20, 5)))
+	check("glb bounds centre", (bb.position + bb.size * 0.5).is_equal_approx(Vector3(5, 0, 0)))
+	check("no glb falls back", Factory.load_glb("does_not_exist", 3.0) == null)
+	holder.free()
+
 	# game over screen
 	main.eco.pop = 0
 	main._tick()

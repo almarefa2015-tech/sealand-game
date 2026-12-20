@@ -78,16 +78,64 @@ static func _hex(s: String) -> Color:
 	return Color.html(s)
 
 
+# ---------------------------------------------------------------- GLB models
+
+## Target footprint (longest side, world units) per model name.
+const FIT := {
+	"cabin": 4.0, "solar": 3.6, "desal": 3.6, "farm": 3.8, "coop": 3.4, "fish": 3.4,
+	"house": 3.4, "fuel": 3.6, "rest": 3.6, "hotel": 3.4, "guard": 3.0,
+}
+
+
+static func _merge_aabb(n: Node, xf: Transform3D, out: Array) -> void:
+	var t := xf
+	if n is Node3D:
+		t = xf * (n as Node3D).transform
+	if n is MeshInstance3D:
+		var a: AABB = t * (n as MeshInstance3D).get_aabb()
+		out[0] = a if out[0] == null else (out[0] as AABB).merge(a)
+	for c in n.get_children():
+		_merge_aabb(c, t, out)
+
+
+## Loads res://assets/models/<name>.glb and scales/centres it automatically, so a model
+## exported from Rodin at any size or origin fits the game. Returns null if there is no file.
+## align_top puts the model's top at that height instead of putting its bottom on y = 0.
+static func load_glb(model: String, fit: float, align_top: float = NAN) -> Node3D:
+	var path := MODEL_DIR + model + ".glb"
+	if not ResourceLoader.exists(path):
+		return null
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return null
+	var inst := ps.instantiate() as Node3D
+	if inst == null:
+		return null
+	var out: Array = [null]
+	_merge_aabb(inst, Transform3D.IDENTITY, out)
+	if out[0] == null:
+		return inst
+	var bb: AABB = out[0]
+	var footprint := maxf(bb.size.x, bb.size.z)
+	if footprint < 0.0001:
+		return inst
+	var k := fit / footprint
+	var y_off := -bb.position.y
+	if not is_nan(align_top):
+		y_off = align_top / k - (bb.position.y + bb.size.y)
+	inst.position += Vector3(-(bb.position.x + bb.size.x * 0.5), y_off, -(bb.position.z + bb.size.z * 0.5))
+	var holder := Node3D.new()
+	holder.scale = Vector3.ONE * k
+	holder.add_child(inst)
+	return holder
+
+
 # ---------------------------------------------------------------- public
 
 static func make(type: String) -> Node3D:
-	var path := MODEL_DIR + type + ".glb"
-	if ResourceLoader.exists(path):
-		var ps := load(path) as PackedScene
-		if ps != null:
-			var inst := ps.instantiate() as Node3D
-			if inst != null:
-				return inst
+	var model := load_glb(type, float(FIT.get(type, 3.6)))
+	if model != null:
+		return model
 	var g := Node3D.new()
 	match type:
 		"solar": _solar(g)
@@ -105,13 +153,9 @@ static func make(type: String) -> Node3D:
 
 
 static func make_platform() -> Node3D:
-	var path := MODEL_DIR + "platform.glb"
-	if ResourceLoader.exists(path):
-		var ps := load(path) as PackedScene
-		if ps != null:
-			var inst := ps.instantiate() as Node3D
-			if inst != null:
-				return inst
+	var model := load_glb("platform", 12.6, 1.3)
+	if model != null:
+		return model
 	var g := Node3D.new()
 	var concrete := _hex("8a8d8c")
 	box(g, Vector3(12.6, 1.2, 12.6), Vector3(0, -0.2, 0), concrete, {"rough": 0.9})
@@ -125,13 +169,9 @@ static func make_platform() -> Node3D:
 
 ## Floating dock segment (the expandable cells).
 static func make_dock_cell() -> Node3D:
-	var path := MODEL_DIR + "dock.glb"
-	if ResourceLoader.exists(path):
-		var ps := load(path) as PackedScene
-		if ps != null:
-			var inst := ps.instantiate() as Node3D
-			if inst != null:
-				return inst
+	var model := load_glb("dock", Data.CELL - 0.2)
+	if model != null:
+		return model
 	var g := Node3D.new()
 	var s := Data.CELL - 0.2
 	box(g, Vector3(s, 0.5, s), Vector3.ZERO, _hex("8b6b43"), {"rough": 0.9})
@@ -143,6 +183,9 @@ static func make_dock_cell() -> Node3D:
 
 
 static func make_ship(merc: bool) -> Node3D:
+	var model := load_glb("ship_merc" if merc else "ship", 7.0)
+	if model != null:
+		return model
 	var g := Node3D.new()
 	var hulls := [_hex("9b2d2d"), _hex("23405e"), _hex("2d5a45")]
 	var hull: Color = _hex("2a2a2e") if merc else hulls[randi() % hulls.size()]
