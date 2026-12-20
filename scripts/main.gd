@@ -704,7 +704,7 @@ func _build_ui() -> void:
 	# --- toasts
 	toasts = VBoxContainer.new()
 	toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	toasts.offset_top = 160.0
+	toasts.offset_top = 182.0
 	toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toasts.add_theme_constant_override("separation", 6)
@@ -935,7 +935,7 @@ func _update_quest_ui(stats: Dictionary) -> void:
 		return
 	var q := quests.current()
 	var cur := quests.value(q, stats)
-	quest_title.text = "المهمة %d: %s  (%d/%d)   +%d" % [
+	quest_title.text = "المهمة %d: %s  (%d/%d)   مكافأة %d" % [
 		quests.index + 1, q["text"], cur, int(q["n"]), int(q["reward"])]
 	quest_bar.max_value = float(q["n"])
 	quest_bar.value = float(cur)
