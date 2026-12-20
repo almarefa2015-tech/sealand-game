@@ -10,3 +10,4 @@ for f in assets/raw/*.glb; do
   npx -y gltfpack -i "$f" -o "assets/models/$n" -si 0.03 -se 0.1 -noq
   ls -la "assets/models/$n"
 done
+# rerun
