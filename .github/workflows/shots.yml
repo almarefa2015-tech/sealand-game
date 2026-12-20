@@ -2,6 +2,9 @@ name: Screenshots
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/**', 'scenes/**', 'tests/shots.gd', 'project.godot', 'assets/**', '.github/workflows/shots.yml']
 
 permissions:
   contents: write

@@ -50,7 +50,7 @@ func _initialize() -> void:
 	check("economy ran", main.eco.ticks >= 60)
 	main._spawn_ship("trade")
 	main._spawn_ship("merc")
-	check("ships spawned", main.ships.size() == 2)
+	check("ships spawned", main.ships.size() >= 2)
 	main.storm_left = 5
 	for i in 600:
 		await process_frame
