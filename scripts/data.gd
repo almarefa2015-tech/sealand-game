@@ -2,7 +2,7 @@ class_name Data
 extends RefCounted
 ## Static game data: building definitions and tuning constants.
 
-const CELL := 4.2          # size of one grid cell in world units
+const CELL := 6.3          # size of one grid cell in world units (roomy: buildings keep gaps)
 const GRID_LIMIT := 4      # how far the city may expand from the centre
 const DAY_LENGTH := 150.0  # seconds for one full day/night cycle
 

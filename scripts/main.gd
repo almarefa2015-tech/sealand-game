@@ -42,7 +42,7 @@ var storm_k := 0.0
 # camera
 var cam_yaw := 0.8
 var cam_pitch := 0.6
-var cam_dist := 42.0
+var cam_dist := 62.0
 
 # input
 var sel_tool := "solar"
@@ -481,7 +481,7 @@ func _spawn_ship(kind: String) -> void:
 	world.add_child(n)
 	ships.append({
 		"node": n, "kind": kind, "state": "in", "t": 0.0, "a": a,
-		"target": Vector3(cos(a) * 23.0, 0.0, sin(a) * 23.0),
+		"target": Vector3(cos(a) * 34.0, 0.0, sin(a) * 34.0),
 	})
 	if kind == "merc":
 		_toast("مراكب غريبة بتقرّب... جهّز حرس")
@@ -588,9 +588,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif not _dragged:
 					_act(_cell_at(mb.position))
 			MOUSE_BUTTON_WHEEL_UP:
-				cam_dist = clampf(cam_dist * 0.92, 14.0, 90.0)
+				cam_dist = clampf(cam_dist * 0.92, 20.0, 140.0)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				cam_dist = clampf(cam_dist * 1.08, 14.0, 90.0)
+				cam_dist = clampf(cam_dist * 1.08, 20.0, 140.0)
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		var orbit_btn: bool = (mm.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE)) != 0
@@ -604,7 +604,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_update_ghost(mm.position)
 	elif event is InputEventMagnifyGesture:
 		var mg := event as InputEventMagnifyGesture
-		cam_dist = clampf(cam_dist / maxf(mg.factor, 0.1), 14.0, 90.0)
+		cam_dist = clampf(cam_dist / maxf(mg.factor, 0.1), 20.0, 140.0)
 
 
 func _notification(what: int) -> void:
@@ -891,7 +891,7 @@ func _start_playing() -> void:
 	hud.visible = true
 	bar.visible = true
 	popup.visible = false
-	cam_dist = 42.0
+	cam_dist = 62.0
 	_refresh_ui()
 
 

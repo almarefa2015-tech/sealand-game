@@ -155,17 +155,18 @@ static func make(type: String) -> Node3D:
 static func make_platform() -> Node3D:
 	# the Rodin platform has its deck about 0.25 of its height below the rail tops,
 	# so put the rail top high enough that the deck lands at y = 1.0 where buildings stand
-	var model := load_glb("platform", 12.6, 2.62)
+	var span := Data.CELL * 3.0
+	var model := load_glb("platform", span, 1.0 + 0.129 * span)
 	if model != null:
 		return model
 	var g := Node3D.new()
 	var concrete := _hex("8a8d8c")
-	box(g, Vector3(12.6, 1.2, 12.6), Vector3(0, -0.2, 0), concrete, {"rough": 0.9})
+	box(g, Vector3(span, 1.2, span), Vector3(0, -0.2, 0), concrete, {"rough": 0.9})
 	for s in [-1.0, 1.0]:
-		box(g, Vector3(12.6, 0.5, 0.15), Vector3(0, 1.0, s * 6.3), _hex("c9a227"), {"metal": 0.5})
-		box(g, Vector3(0.15, 0.5, 12.6), Vector3(s * 6.3, 1.0, 0), _hex("c9a227"), {"metal": 0.5})
-		cyl(g, 1.7, 11.0, Vector3(s * 4.0, -10.0, 0), _hex("7a5a48"), {"rough": 0.95})
-		cyl(g, 1.78, 0.6, Vector3(s * 4.0, -0.4, 0), _hex("3d5a54"))
+		box(g, Vector3(span, 0.5, 0.15), Vector3(0, 1.0, s * span * 0.5), _hex("c9a227"), {"metal": 0.5})
+		box(g, Vector3(0.15, 0.5, span), Vector3(s * span * 0.5, 1.0, 0), _hex("c9a227"), {"metal": 0.5})
+		cyl(g, 1.7, 11.0, Vector3(s * span * 0.32, -10.0, 0), _hex("7a5a48"), {"rough": 0.95})
+		cyl(g, 1.78, 0.6, Vector3(s * span * 0.32, -0.4, 0), _hex("3d5a54"))
 	return g
 
 

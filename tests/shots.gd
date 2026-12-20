@@ -58,8 +58,8 @@ func _initialize() -> void:
 		main.sel_tool = plan[c]
 		main._act(c)
 	main._spawn_ship("trade")
-	main.ships[0]["node"].position = Vector3(26, 0, 6)
-	main.ships[0]["target"] = Vector3(26, 0, 6)
+	main.ships[0]["node"].position = Vector3(38, 0, 8)
+	main.ships[0]["target"] = Vector3(38, 0, 8)
 	main.sel_tool = "solar"
 
 	main.cam_yaw = 0.9
@@ -68,15 +68,15 @@ func _initialize() -> void:
 	await snap("1_day")
 
 	main.cam_pitch = 0.22
-	main.cam_dist = 30.0
+	main.cam_dist = 46.0
 	await snap("2_low_angle")
 
 	main.cam_pitch = 0.6
-	main.cam_dist = 24.0
+	main.cam_dist = 34.0
 	await snap("2b_close")
 
 	main.cam_pitch = 0.5
-	main.cam_dist = 42.0
+	main.cam_dist = 62.0
 	set_time(0.72)
 	await snap("3_dusk")
 
