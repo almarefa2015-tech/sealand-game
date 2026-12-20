@@ -1,0 +1,28 @@
+name: Optimize models
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['assets/raw/**', 'tools/optimize.sh']
+
+permissions:
+  contents: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Simplify models
+        run: ./tools/optimize.sh
+      - name: Commit optimized models
+        run: |
+          git config user.name ci
+          git config user.email ci@example.com
+          git add assets/models
+          git diff --cached --quiet || git commit -m "Optimized models [skip ci]"
+          git push
