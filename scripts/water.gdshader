@@ -4,8 +4,8 @@ render_mode cull_disabled;
 // Ocean surface: animated vertex waves, foam on crests, fresnel sky reflection tint.
 // game_time and storm are driven from main.gd so the floating docks bob in sync.
 
-uniform vec4 deep_color : source_color = vec4(0.02, 0.2, 0.28, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.1, 0.48, 0.56, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.01, 0.12, 0.2, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.04, 0.32, 0.42, 1.0);
 uniform vec4 sky_tint : source_color = vec4(0.6, 0.8, 0.9, 1.0);
 uniform float game_time = 0.0;
 uniform float storm : hint_range(0.0, 1.0) = 0.0;
@@ -44,6 +44,6 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(0.18, 0.45, foam);
 	METALLIC = 0.0;
-	SPECULAR = 0.35;
+	SPECULAR = 0.2;
 	EMISSION = fres * sky_tint.rgb * (0.06 + 0.2 * daylight);
 }

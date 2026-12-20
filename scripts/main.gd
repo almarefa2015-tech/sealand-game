@@ -423,7 +423,7 @@ func _update_sky() -> void:
 	sky_mat.ground_horizon_color = hor
 	sky_mat.ground_bottom_color = night_hor.lerp(hor, 0.5)
 	env.fog_light_color = hor
-	env.fog_density = 0.005 + 0.012 * storm_k
+	env.fog_density = 0.003 + 0.013 * storm_k
 	env.ambient_light_color = top.lerp(hor, 0.5)
 	env.ambient_light_energy = lerpf(0.6, 0.75, daylight) * (1.0 - 0.3 * storm_k)
 	lamp.light_energy = (1.0 - daylight) * 2.5
