@@ -7,7 +7,7 @@ for f in assets/raw/*.glb; do
   [ -e "$f" ] || continue
   n=$(basename "$f")
   echo "optimizing $n"
-  npx -y gltfpack -i "$f" -o "assets/models/$n" -si 0.03 -se 0.1 -noq
+  npx -y gltfpack -i "$f" -o "assets/models/$n" -si 0.03 -sa -noq
   ls -la "assets/models/$n"
 done
 # rerun
