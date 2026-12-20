@@ -37,12 +37,13 @@ void fragment() {
 	float depth_mix = clamp(wave / amp * 1.6 + 0.5, 0.0, 1.0);
 	vec3 col = mix(deep_color.rgb, shallow_color.rgb, depth_mix);
 
-	float foam = smoothstep(0.32, 0.55, wave) * (0.25 + storm * 0.9);
-	col = mix(col, vec3(0.92, 0.96, 0.98), clamp(foam, 0.0, 1.0));
+	// foam only on the crests, and mostly in storms
+	float foam = clamp(smoothstep(0.4, 0.52, wave / amp) * (0.1 + storm), 0.0, 1.0);
+	col = mix(col, vec3(0.9, 0.95, 0.97), foam * 0.8);
 
 	ALBEDO = col;
-	ROUGHNESS = mix(0.06, 0.4, foam);
-	METALLIC = 0.15;
-	SPECULAR = 0.7;
-	EMISSION = fres * sky_tint.rgb * (0.25 + 0.55 * daylight);
+	ROUGHNESS = mix(0.18, 0.45, foam);
+	METALLIC = 0.0;
+	SPECULAR = 0.35;
+	EMISSION = fres * sky_tint.rgb * (0.06 + 0.2 * daylight);
 }

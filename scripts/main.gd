@@ -14,6 +14,7 @@ var world: Node3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var sun: DirectionalLight3D
+var moon: DirectionalLight3D
 var lamp: OmniLight3D
 var water_mat: ShaderMaterial
 var camera: Camera3D
@@ -102,6 +103,12 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance = 110.0
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	add_child(sun)
+
+	# moon
+	moon = DirectionalLight3D.new()
+	moon.light_color = Color(0.6, 0.72, 1.0)
+	moon.light_energy = 0.0
+	add_child(moon)
 
 	# night lamp over the platform
 	lamp = OmniLight3D.new()
@@ -388,12 +395,15 @@ func _update_sky() -> void:
 	var s := sin(e)
 	var daylight := smoothstep(-0.12, 0.25, s)
 	sun.rotation = Vector3(-e, deg_to_rad(35.0), 0.0)
-	sun.light_energy = clampf(s, 0.0, 1.0) * 2.0 * (1.0 - 0.65 * storm_k)
+	sun.light_energy = clampf(s, 0.0, 1.0) * 1.35 * (1.0 - 0.65 * storm_k)
+	# the moon sits opposite the sun
+	moon.rotation = Vector3(e, deg_to_rad(35.0), 0.0)
+	moon.light_energy = clampf(-s, 0.0, 1.0) * 0.35
 
 	var day_top := Color(0.17, 0.41, 0.74)
 	var day_hor := Color(0.66, 0.83, 0.91)
-	var night_top := Color(0.008, 0.015, 0.05)
-	var night_hor := Color(0.03, 0.05, 0.1)
+	var night_top := Color(0.015, 0.03, 0.09)
+	var night_hor := Color(0.05, 0.09, 0.18)
 	var dusk_hor := Color(0.95, 0.48, 0.28)
 	var storm_top := Color(0.26, 0.29, 0.32)
 	var storm_hor := Color(0.42, 0.47, 0.5)
@@ -412,7 +422,7 @@ func _update_sky() -> void:
 	sky_mat.ground_bottom_color = night_hor.lerp(hor, 0.5)
 	env.fog_light_color = hor
 	env.fog_density = 0.005 + 0.012 * storm_k
-	env.ambient_light_energy = lerpf(0.3, 1.0, daylight) * (1.0 - 0.3 * storm_k)
+	env.ambient_light_energy = lerpf(0.5, 0.8, daylight) * (1.0 - 0.3 * storm_k)
 	lamp.light_energy = (1.0 - daylight) * 2.5
 
 	water_mat.set_shader_parameter("sky_tint", hor)
