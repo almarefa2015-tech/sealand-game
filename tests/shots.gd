@@ -30,7 +30,16 @@ func _initialize() -> void:
 		await process_frame
 	await snap("0_menu")
 
+	# first look at the guided start: quest panel and the pointing hand
 	main._on_new_game()
+	main.sel_tool = "bulldoze"
+	main.cam_yaw = 0.9
+	main.cam_pitch = 0.5
+	set_time(0.5)
+	await snap("0b_quest_start")
+
+	main._on_new_game()
+	main.quests.unlock_all()
 	main.eco.coins = 100000.0
 	main.sel_tool = "dock"
 	main._act(Vector2i(2, 0))
