@@ -6,6 +6,9 @@ var main
 
 
 func snap(label: String) -> void:
+	if main != null and main.toasts != null:
+		for ch in main.toasts.get_children():
+			ch.queue_free()
 	for i in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
@@ -67,6 +70,10 @@ func _initialize() -> void:
 	main.cam_pitch = 0.22
 	main.cam_dist = 30.0
 	await snap("2_low_angle")
+
+	main.cam_pitch = 0.6
+	main.cam_dist = 24.0
+	await snap("2b_close")
 
 	main.cam_pitch = 0.5
 	main.cam_dist = 42.0

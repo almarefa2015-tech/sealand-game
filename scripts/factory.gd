@@ -153,7 +153,9 @@ static func make(type: String) -> Node3D:
 
 
 static func make_platform() -> Node3D:
-	var model := load_glb("platform", 12.6, 1.3)
+	# the Rodin platform has its deck about 0.25 of its height below the rail tops,
+	# so put the rail top high enough that the deck lands at y = 1.0 where buildings stand
+	var model := load_glb("platform", 12.6, 2.62)
 	if model != null:
 		return model
 	var g := Node3D.new()
