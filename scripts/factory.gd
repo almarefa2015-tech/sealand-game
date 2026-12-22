@@ -580,18 +580,20 @@ static func _guard(g: Node3D) -> void:
 	var lamp := cyl(g, 0.17, 0.32, sl + Vector3(0, 0.3, 0), Color.WHITE, {"mat": stl})
 	lamp.rotation.x = PI / 2.4
 	ball(g, 0.14, sl + Vector3(0, 0.33, 0.16), _hex("fff6d8"), {"emit": 3.0})
-	# Sealand flag
+	# island flag
 	var fp := Vector3(-0.85, h + 1.42, -0.85)
 	rod(g, fp, fp + Vector3(0, 1.8, 0), 0.03, steel())
 	var flag := Node3D.new()
 	flag.position = fp + Vector3(0.48, 1.5, 0)
 	g.add_child(flag)
-	box(flag, Vector3(0.9, 0.55, 0.02), Vector3(0, -0.27, 0), _hex("c8102e"))
-	var lower := box(flag, Vector3(0.9, 0.55, 0.021), Vector3(0, -0.27, 0), _hex("111111"))
-	lower.scale = Vector3(1, 0.5, 1)
-	lower.position.y = -0.55 + 0.07
-	var band := box(flag, Vector3(1.1, 0.1, 0.025), Vector3(0, -0.27, 0), _hex("ffffff"))
-	band.rotation.z = 0.55
+	# island flag: blue with the fish emblem (assets/flag.png when provided)
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = _hex("1f5fbf")
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if ResourceLoader.exists("res://assets/flag.png"):
+		fm.albedo_texture = load("res://assets/flag.png")
+		fm.albedo_color = Color.WHITE
+	box(flag, Vector3(0.9, 0.55, 0.02), Vector3(0, -0.27, 0), Color.WHITE, {"mat": fm})
 
 static func _cabin(g: Node3D) -> void:
 	box(g, Vector3(4.0, 2.4, 3.4), Vector3.ZERO, _hex("d8d2c4"))
