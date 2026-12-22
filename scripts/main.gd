@@ -965,6 +965,7 @@ func _on_new_game() -> void:
 		_toast("اتبع المهام اللي فوق")
 	else:
 		tutorial.start()
+		_refresh_ui()
 
 
 const TUT_PATH := "user://tutorial_seen"
