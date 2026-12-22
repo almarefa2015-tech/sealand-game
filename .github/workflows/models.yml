@@ -27,9 +27,11 @@ jobs:
           grep -v baked urls.txt > use.txt || cp urls.txt use.txt
           i=0
           while read u; do
-            i=$((i+1)); wget -q -U "Mozilla/5.0" "$u" -O p$i.zip && unzip -q -o p$i.zip -d pack/p$i || echo "fail $u"
+            i=$((i+1))
+            curl -fL -A "Mozilla/5.0" -e "https://opengameart.org/" "$u" -o p$i.zip -w "http %{http_code} size %{size_download}\n" || echo "curl fail $u"
+            file p$i.zip; unzip -q -o p$i.zip -d pack/p$i || echo "unzip fail $u"
           done < use.txt
-          find pack -name "*.blend" -o -name "*.fbx" -o -name "*.obj" | head -40
+          find pack -type f | sed "s/.*\\.//" | sort | uniq -c; find pack -name "*.blend" | head -40
           find pack -name "*.blend" | head -20
       - name: Export to glb
         run: |
