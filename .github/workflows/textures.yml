@@ -1,0 +1,24 @@
+name: Fetch textures
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/textures.txt']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download CC0 textures
+        run: python3 tools/fetch_textures.py $(cat tools/textures.txt)
+      - name: Commit
+        run: |
+          git config user.name ci && git config user.email ci@example.com
+          git add assets/textures
+          git commit -q -m "CC0 textures from Poly Haven" || echo nothing
+          git push -q
