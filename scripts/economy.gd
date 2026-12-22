@@ -58,7 +58,7 @@ func tick(c: Dictionary) -> Array[String]:
 		if starve >= 10:
 			starve = 0
 			pop -= 1
-			ev.append("حد من السكان مشي بسبب الجوع أو العطش")
+			ev.append(Loc.t("حد من السكان مشي بسبب الجوع أو العطش"))
 	else:
 		starve = 0
 		if pop < capacity(c) and food > 20.0 and water > 20.0:
@@ -66,7 +66,7 @@ func tick(c: Dictionary) -> Array[String]:
 			if grow >= 8:
 				grow = 0
 				pop += 1
-				ev.append("ساكن جديد وصل")
+				ev.append(Loc.t("ساكن جديد وصل"))
 
 	attention = maxf(0.0, attention - 0.15)
 	ticks += 1

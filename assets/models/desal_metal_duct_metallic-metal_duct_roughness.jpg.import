@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bqrhn7i5wu5ek"
+path="res://.godot/imported/desal_metal_duct_metallic-metal_duct_roughness.jpg-455c5c44d7f2a2cf47d869fc5ee73e23.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "2d84da57b6d3879fc0821eac2bb1cf15"
+}
+
+[deps]
+
+source_file="res://assets/models/desal_metal_duct_metallic-metal_duct_roughness.jpg"
+dest_files=["res://.godot/imported/desal_metal_duct_metallic-metal_duct_roughness.jpg-455c5c44d7f2a2cf47d869fc5ee73e23.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

@@ -11,15 +11,15 @@ extends Control
 signal finished
 
 const STORY_DIR := "res://assets/story/"
-const STORY := [
-	"سنة 1967… في عرض البحر، بعيد عن أي دولة.",
-	"منصة حربية قديمة من أيام الحرب، متسابة للصدا والموج من سنين.",
-	"قررنا نطلعها ونعيش عليها… ونعلن إنها دولة مستقلة.",
-	"مفيش مية، ولا أكل، ولا كهربا. كل حاجة هتتبني من الصفر.",
-	"والدول الكبيرة مش هتسيبنا في حالنا. لازم نصمد.",
-	"أهلاً بيك في سيلاند.",
+static var STORY := [
+	Loc.t("سنة 1967… في عرض البحر، بعيد عن أي دولة."),
+	Loc.t("منصة حربية قديمة من أيام الحرب، متسابة للصدا والموج من سنين."),
+	Loc.t("قررنا نطلعها ونعيش عليها… ونعلن إنها دولة مستقلة."),
+	Loc.t("مفيش مية، ولا أكل، ولا كهربا. كل حاجة هتتبني من الصفر."),
+	Loc.t("والدول الكبيرة مش هتسيبنا في حالنا. لازم نصمد."),
+	Loc.t("أهلاً بيك في سيلاند."),
 ]
-const CAPTAIN := "القبطان"
+static var CAPTAIN := Loc.t("القبطان")
 
 var main
 var step := ""
@@ -101,19 +101,19 @@ func _go(s: String) -> void:
 			_show_slide()
 		"hello":
 			_say([
-				"أهلاً بيك يا ريّس! أنا القبطان، وهكون معاك خطوة بخطوة.",
-				"المنصة دي بتاعتنا دلوقتي. هنحولها لدولة حقيقية وسط البحر.",
+				Loc.t("أهلاً بيك يا ريّس! أنا القبطان، وهكون معاك خطوة بخطوة."),
+				Loc.t("المنصة دي بتاعتنا دلوقتي. هنحولها لدولة حقيقية وسط البحر."),
 			], "orbit")
 		"orbit":
 			_yaw0 = main.cam_yaw
-			_task("اسحب بصباعك على الشاشة عشان تلف حوالين المنصة")
+			_task(Loc.t("اسحب بصباعك على الشاشة عشان تلف حوالين المنصة"))
 		"zoom":
 			_dist0 = main.cam_dist
-			_task("قرّب وبعّد بصباعين (أو بعجلة الماوس)")
+			_task(Loc.t("قرّب وبعّد بصباعين (أو بعجلة الماوس)"))
 		"build":
 			_say([
-				"ممتاز! أول حاجة محتاجينها هي الكهربا.",
-				"اتبع المهام اللي فوق، وأنا هشاورلك على كل حاجة.",
+				Loc.t("ممتاز! أول حاجة محتاجينها هي الكهربا."),
+				Loc.t("اتبع المهام اللي فوق، وأنا هشاورلك على كل حاجة."),
 			], "done")
 		"done":
 			visible = false
@@ -305,7 +305,7 @@ func _build() -> void:
 	bubble_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(bubble_text)
 	bubble_hint = Label.new()
-	bubble_hint.text = "دوس للمتابعة"
+	bubble_hint.text = Loc.t("دوس للمتابعة")
 	bubble_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bubble_hint.add_theme_font_size_override("font_size", 15)
 	bubble_hint.add_theme_color_override("font_color", Color(0.35, 0.3, 0.25))
@@ -329,7 +329,7 @@ func _build() -> void:
 	add_child(task_label)
 
 	skip_btn = Button.new()
-	skip_btn.text = "تخطّي"
+	skip_btn.text = Loc.t("تخطّي")
 	skip_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	skip_btn.offset_left = -130.0
 	skip_btn.offset_top = 90.0
@@ -373,7 +373,7 @@ func _build() -> void:
 	story_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	story_layer.add_child(story_sub)
 	story_skip = Label.new()
-	story_skip.text = "دوس مطوّل للتخطي"
+	story_skip.text = Loc.t("دوس مطوّل للتخطي")
 	story_skip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	story_skip.offset_top = -56.0
 	story_skip.offset_bottom = -28.0

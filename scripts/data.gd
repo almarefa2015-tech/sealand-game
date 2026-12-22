@@ -6,19 +6,19 @@ const CELL := 6.3          # size of one grid cell in world units (roomy: buildi
 const GRID_LIMIT := 4      # how far the city may expand from the centre
 const DAY_LENGTH := 150.0  # seconds for one full day/night cycle
 
-const BUILDINGS := {
-	"dock": {"name": "توسيع", "cost": 40, "desc": "رصيف عائم جديد جنب أي مساحة موجودة"},
-	"solar": {"name": "طاقة شمسية", "cost": 30, "desc": "+2.5 كهربا"},
-	"desal": {"name": "تحلية مية", "cost": 60, "desc": "+3 مية، بياخد 2 كهربا"},
-	"farm": {"name": "صوبة زراعة", "cost": 50, "desc": "+2 أكل، بتستهلك مية"},
-	"coop": {"name": "دواجن", "cost": 40, "desc": "+1.5 أكل"},
-	"fish": {"name": "مزرعة سمك", "cost": 45, "desc": "+2 أكل من أقفاص السمك"},
-	"house": {"name": "سكن", "cost": 35, "desc": "+4 سكان"},
-	"fuel": {"name": "محطة وقود", "cost": 90, "desc": "السفن بتشتري منك وقود ومية"},
-	"rest": {"name": "مطعم واستراحة", "cost": 80, "desc": "البحارة بياكلوا عندك، بياخد أكل"},
-	"hotel": {"name": "فندق", "cost": 150, "desc": "سياحة وفلوس، بس بيلفت أنظار الدول"},
-	"guard": {"name": "حرس", "cost": 70, "desc": "بيحميك من المرتزقة. محتاج 2 على الأقل"},
-	"bulldoze": {"name": "هدم", "cost": 0, "desc": "هدم مبنى واسترجاع نص التكلفة"},
+static var BUILDINGS := {
+	"dock": {"name": Loc.t("توسيع"), "cost": 40, "desc": Loc.t("رصيف عائم جديد جنب أي مساحة موجودة")},
+	"solar": {"name": Loc.t("طاقة شمسية"), "cost": 30, "desc": Loc.t("+2.5 كهربا")},
+	"desal": {"name": Loc.t("تحلية مية"), "cost": 60, "desc": Loc.t("+3 مية، بياخد 2 كهربا")},
+	"farm": {"name": Loc.t("صوبة زراعة"), "cost": 50, "desc": Loc.t("+2 أكل، بتستهلك مية")},
+	"coop": {"name": Loc.t("دواجن"), "cost": 40, "desc": Loc.t("+1.5 أكل")},
+	"fish": {"name": Loc.t("مزرعة سمك"), "cost": 45, "desc": Loc.t("+2 أكل من أقفاص السمك")},
+	"house": {"name": Loc.t("سكن"), "cost": 35, "desc": Loc.t("+4 سكان")},
+	"fuel": {"name": Loc.t("محطة وقود"), "cost": 90, "desc": Loc.t("السفن بتشتري منك وقود ومية")},
+	"rest": {"name": Loc.t("مطعم واستراحة"), "cost": 80, "desc": Loc.t("البحارة بياكلوا عندك، بياخد أكل")},
+	"hotel": {"name": Loc.t("فندق"), "cost": 150, "desc": Loc.t("سياحة وفلوس، بس بيلفت أنظار الدول")},
+	"guard": {"name": Loc.t("حرس"), "cost": 70, "desc": Loc.t("بيحميك من المرتزقة. محتاج 2 على الأقل")},
+	"bulldoze": {"name": Loc.t("هدم"), "cost": 0, "desc": Loc.t("هدم مبنى واسترجاع نص التكلفة")},
 }
 
 ## Seconds each building takes to go up (0 = instant). Speed-ups cost gems.
@@ -30,10 +30,10 @@ const BUILD_TIME := {
 }
 
 ## Gem packs for the shop (Google Play product ids, filled in when billing is set up).
-const GEM_PACKS := [
-	{"id": "gems_small", "gems": 30, "label": "حفنة جواهر"},
-	{"id": "gems_medium", "gems": 100, "label": "شنطة جواهر"},
-	{"id": "gems_large", "gems": 300, "label": "صندوق جواهر"},
+static var GEM_PACKS := [
+	{"id": "gems_small", "gems": 30, "label": Loc.t("حفنة جواهر")},
+	{"id": "gems_medium", "gems": 100, "label": Loc.t("شنطة جواهر")},
+	{"id": "gems_large", "gems": 300, "label": Loc.t("صندوق جواهر")},
 ]
 
 const ORDER := [

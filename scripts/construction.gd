@@ -79,7 +79,7 @@ func _finish(c: Vector2i, cell: Dictionary) -> void:
 		var tw := b.create_tween()
 		tw.tween_property(b, "scale", s * 1.08, 0.35).set_trans(Tween.TRANS_BACK)
 		tw.tween_property(b, "scale", s, 0.15)
-	main._toast("خلص بناء %s!" % Data.BUILDINGS[cell["type"]]["name"])
+	main._toast(Loc.t("خلص بناء %s!") % Data.BUILDINGS[cell["type"]]["name"])
 	main._refresh_ui()
 	main._save()
 
@@ -92,7 +92,7 @@ func _speed_up(c: Vector2i) -> void:
 		return
 	var cost := gem_cost(float(cell["done_at"]) - now())
 	if main.eco.gems < cost:
-		main._toast("الجواهر مش كفاية")
+		main._toast(Loc.t("الجواهر مش كفاية"))
 		main._open_shop()
 		return
 	main.eco.gems -= cost
@@ -124,7 +124,7 @@ func _process(_delta: float) -> void:
 		root.position = sp - Vector2(root.size.x * 0.5, root.size.y)
 		(k["bar"] as ProgressBar).value = 1.0 - left / maxf(1.0, float(cell["dur"]))
 		(k["time"] as Label).text = fmt(left)
-		(k["btn"] as Button).text = "سرّع  %d" % gem_cost(left)
+		(k["btn"] as Button).text = Loc.t("سرّع  %d") % gem_cost(left)
 
 
 func _make_card(c: Vector2i, type: String) -> void:
@@ -143,7 +143,7 @@ func _make_card(c: Vector2i, type: String) -> void:
 	root.add_child(vb)
 
 	var title := Label.new()
-	title.text = "جاري بناء %s" % Data.BUILDINGS[type]["name"]
+	title.text = Loc.t("جاري بناء %s") % Data.BUILDINGS[type]["name"]
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))

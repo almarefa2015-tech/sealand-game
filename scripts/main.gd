@@ -321,20 +321,20 @@ func _act(c: Vector2i) -> void:
 		return
 	var def: Dictionary = Data.BUILDINGS[sel_tool]
 	if not quests.is_unlocked(sel_tool):
-		_toast("المبنى ده لسه مقفول، كمّل المهام")
+		_toast(Loc.t("المبنى ده لسه مقفول، كمّل المهام"))
 		return
 	if not _valid(c):
 		if sel_tool == "dock":
-			_toast("مينفعش توسع هنا")
+			_toast(Loc.t("مينفعش توسع هنا"))
 		elif sel_tool == "bulldoze":
-			_toast("مفيش حاجة تتهدم هنا")
+			_toast(Loc.t("مفيش حاجة تتهدم هنا"))
 		elif cells.has(c):
-			_toast("المكان مشغول")
+			_toast(Loc.t("المكان مشغول"))
 		else:
-			_toast("لازم توسع الأول")
+			_toast(Loc.t("لازم توسع الأول"))
 		return
 	if eco.coins < float(def["cost"]):
-		_toast("الفلوس مش كفاية")
+		_toast(Loc.t("الفلوس مش كفاية"))
 		return
 	if sel_tool == "dock":
 		_add_cell(c, false)
@@ -352,7 +352,7 @@ func _act(c: Vector2i) -> void:
 			var tf := FileAccess.open("user://speed_tip", FileAccess.WRITE)
 			if tf:
 				tf.store_string("1")
-			_toast("البناء بياخد وقت. تقدر تسرّعه بالجواهر")
+			_toast(Loc.t("البناء بياخد وقت. تقدر تسرّعه بالجواهر"))
 	eco.coins -= float(def["cost"])
 	_refresh_ui()
 
@@ -415,12 +415,12 @@ func _tick() -> void:
 		if next_storm <= 0.0:
 			storm_left = 14
 			next_storm = 70.0 + randf() * 30.0
-			_toast("عاصفة جاية! امسك نفسك")
+			_toast(Loc.t("عاصفة جاية! امسك نفسك"))
 	_refresh_ui()
 
 
 func _storm_end() -> void:
-	_toast("العاصفة عدّت")
+	_toast(Loc.t("العاصفة عدّت"))
 	var docks: Array = []
 	for c in cells:
 		if not cells[c]["plat"]:
@@ -429,14 +429,14 @@ func _storm_end() -> void:
 		var c: Vector2i = docks[randi() % docks.size()]
 		(cells[c]["node"] as Node3D).queue_free()
 		cells.erase(c)
-		_toast("العاصفة شالت رصيف!")
+		_toast(Loc.t("العاصفة شالت رصيف!"))
 
 
 func _game_over() -> void:
 	state = State.OVER
 	DirAccess.remove_absolute(SAVE_PATH)
 	var days := 1 + int(play_time / Data.DAY_LENGTH)
-	over_label.text = "عشت %d يوم" % days
+	over_label.text = Loc.t("عشت %d يوم") % days
 	over_screen.visible = true
 	hud.visible = false
 	bar.visible = false
@@ -526,9 +526,9 @@ func _spawn_ship(kind: String) -> void:
 		"target": Vector3(cos(a) * 34.0, 0.0, sin(a) * 34.0),
 	})
 	if kind == "merc":
-		_toast("مراكب غريبة بتقرّب... جهّز حرس")
+		_toast(Loc.t("مراكب غريبة بتقرّب... جهّز حرس"))
 	else:
-		_toast("سفينة جاية ناحيتك")
+		_toast(Loc.t("سفينة جاية ناحيتك"))
 
 
 func _update_ships(delta: float) -> void:
@@ -573,9 +573,9 @@ func _ship_arrived(s: Dictionary) -> void:
 		_resolve_coup(counts)
 		return
 	var r := eco.ship_pay(counts)
-	_toast("السفينة رست: +%d" % int(r["earned"]))
+	_toast(Loc.t("السفينة رست: +%d") % int(r["earned"]))
 	if int(r["fine"]) > 0:
-		_toast("البحرية فرضت غرامة %d" % int(r["fine"]))
+		_toast(Loc.t("البحرية فرضت غرامة %d") % int(r["fine"]))
 	_refresh_ui()
 
 
@@ -583,13 +583,13 @@ func _ship_arrived(s: Dictionary) -> void:
 func _resolve_coup(counts: Dictionary) -> void:
 	if int(counts.get("guard", 0)) >= 2:
 		eco.coins += 60.0
-		_toast("الحرس صدّ المرتزقة وخدت غنيمة 60")
+		_toast(Loc.t("الحرس صدّ المرتزقة وخدت غنيمة 60"))
 	else:
 		var loss := roundi(eco.coins * 0.6)
 		eco.coins -= loss
 		var leave := maxi(0, mini(2, eco.pop - 1))
 		eco.pop -= leave
-		_toast("المرتزقة هجموا! خسرت %d وسكان مشيوا" % loss)
+		_toast(Loc.t("المرتزقة هجموا! خسرت %d وسكان مشيوا") % loss)
 	_refresh_ui()
 
 
@@ -898,9 +898,9 @@ func _build_ui() -> void:
 	# --- "new feature unlocked" popup
 	popup = _make_overlay(Color(0.0, 0.03, 0.06, 0.6))
 	var pvb := popup.get_child(0).get_child(0) as VBoxContainer
-	_overlay_label(pvb, "ميزة جديدة اتفتحت!", 44, Color(1.0, 0.85, 0.35))
+	_overlay_label(pvb, Loc.t("ميزة جديدة اتفتحت!"), 44, Color(1.0, 0.85, 0.35))
 	popup_label = _overlay_label(pvb, "", 30)
-	var pok := _overlay_button(pvb, "تمام")
+	var pok := _overlay_button(pvb, Loc.t("تمام"))
 	pok.pressed.connect(func(): popup.visible = false)
 	popup.visible = false
 	root.add_child(popup)
@@ -919,25 +919,25 @@ func _build_ui() -> void:
 	# --- start screen
 	start_screen = _make_overlay(Color(0.02, 0.07, 0.1, 0.55))
 	var vb := start_screen.get_child(0).get_child(0) as VBoxContainer
-	_overlay_label(vb, "سيلاند", 110)
-	_overlay_label(vb, "مدينة وسط البحر", 28, Color(0.95, 0.72, 0.29))
-	var story := _overlay_label(vb, "1967. منصة حربية قديمة مهجورة في المياه الدولية، ومفيش دولة بتملكها. خدها، صلّحها، ووسّعها بأرصفة عائمة. ازرع، ربّي دواجن وسمك، واخدم السفن العابرة. وخد بالك من العواصف ومن عيون الدول ومن المرتزقة.", 18)
+	_overlay_label(vb, Loc.t("سيلاند"), 110)
+	_overlay_label(vb, Loc.t("مدينة وسط البحر"), 28, Color(0.95, 0.72, 0.29))
+	var story := _overlay_label(vb, Loc.t("1967. منصة حربية قديمة مهجورة في المياه الدولية، ومفيش دولة بتملكها. خدها، صلّحها، ووسّعها بأرصفة عائمة. ازرع، ربّي دواجن وسمك، واخدم السفن العابرة. وخد بالك من العواصف ومن عيون الدول ومن المرتزقة."), 18)
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size = Vector2(560, 0)
-	var play := _overlay_button(vb, "أعلن استقلالك")
+	var play := _overlay_button(vb, Loc.t("أعلن استقلالك"))
 	play.pressed.connect(_on_new_game)
 	if FileAccess.file_exists(SAVE_PATH):
-		var cont := _overlay_button(vb, "كمّل اللعبة المحفوظة")
+		var cont := _overlay_button(vb, Loc.t("كمّل اللعبة المحفوظة"))
 		cont.pressed.connect(_on_continue)
 	root.add_child(start_screen)
 
 	# --- game over screen
 	over_screen = _make_overlay(Color(0.02, 0.05, 0.08, 0.8))
 	var vb2 := over_screen.get_child(0).get_child(0) as VBoxContainer
-	_overlay_label(vb2, "انتهت المدينة", 72)
+	_overlay_label(vb2, Loc.t("انتهت المدينة"), 72)
 	over_label = _overlay_label(vb2, "", 28, Color(0.95, 0.72, 0.29))
-	_overlay_label(vb2, "السكان مشيوا بعد ما الأكل أو المية خلصت.", 18)
-	var again := _overlay_button(vb2, "ابدأ من جديد")
+	_overlay_label(vb2, Loc.t("السكان مشيوا بعد ما الأكل أو المية خلصت."), 18)
+	var again := _overlay_button(vb2, Loc.t("ابدأ من جديد"))
 	again.pressed.connect(_on_new_game)
 	over_screen.visible = false
 	root.add_child(over_screen)
@@ -988,7 +988,7 @@ func _on_new_game() -> void:
 	_reset_city()
 	_start_playing()
 	if _tutorial_seen():
-		_toast("اتبع المهام اللي فوق")
+		_toast(Loc.t("اتبع المهام اللي فوق"))
 	else:
 		tutorial.start()
 		_refresh_ui()
@@ -1010,7 +1010,7 @@ func _mark_tutorial_seen() -> void:
 func _on_continue() -> void:
 	if _load():
 		_start_playing()
-		_toast("رجعت لمدينتك")
+		_toast(Loc.t("رجعت لمدينتك"))
 	else:
 		_on_new_game()
 
@@ -1050,12 +1050,12 @@ func _check_quests() -> void:
 	if q.is_empty():
 		return
 	eco.coins += float(q["reward"])
-	_toast("خلصت المهمة! +%d فلوس" % int(q["reward"]))
+	_toast(Loc.t("خلصت المهمة! +%d فلوس") % int(q["reward"]))
 	var names: Array = []
 	for id in q["unlock"]:
 		names.append(str(Data.BUILDINGS[id]["name"]))
 	if not names.is_empty():
-		popup_label.text = "اتفتح: " + "، ".join(names)
+		popup_label.text = Loc.t("اتفتح: ") + Loc.t("، ").join(names)
 		popup.visible = true
 	_save()
 
@@ -1066,13 +1066,13 @@ func _update_quest_ui(stats: Dictionary) -> void:
 		return
 	var q := quests.current()
 	var cur := quests.value(q, stats)
-	quest_title.text = "المهمة %d: %s  (%d/%d)   مكافأة %d" % [
+	quest_title.text = Loc.t("المهمة %d: %s  (%d/%d)   مكافأة %d") % [
 		quests.index + 1, q["text"], cur, int(q["n"]), int(q["reward"])]
 	quest_bar.max_value = float(q["n"])
 	quest_bar.value = float(cur)
 	var tool_id := str(q["tool"])
 	if tool_id != "" and sel_tool != tool_id:
-		quest_tip.text = "اختار «%s» من الشريط اللي تحت" % Data.BUILDINGS[tool_id]["name"]
+		quest_tip.text = Loc.t("اختار «%s» من الشريط اللي تحت") % Data.BUILDINGS[tool_id]["name"]
 	else:
 		quest_tip.text = str(q["tip"])
 
@@ -1094,14 +1094,14 @@ func _refresh_ui() -> void:
 	_check_quests()
 	var counts := _counts()
 	var cap := eco.capacity(counts)
-	stat_labels["coins"].text = "الفلوس\n%d" % int(eco.coins)
-	stat_labels["gems"].text = "جواهر  +\n%d" % eco.gems
-	stat_labels["food"].text = "الأكل %d\n%+.1f" % [int(eco.food), eco.rate_food]
-	stat_labels["water"].text = "المية %d\n%+.1f" % [int(eco.water), eco.rate_water]
-	stat_labels["energy"].text = "الكهربا %d\n%+.1f" % [int(eco.energy), eco.rate_energy]
-	stat_labels["pop"].text = "السكان\n%d/%d" % [eco.pop, cap]
-	stat_labels["att"].text = "اهتمام الدول\n%d%%" % int(eco.attention)
-	stat_labels["day"].text = "اليوم\n%d" % (1 + int(play_time / Data.DAY_LENGTH))
+	stat_labels["coins"].text = Loc.t("الفلوس\n%d") % int(eco.coins)
+	stat_labels["gems"].text = Loc.t("جواهر  +\n%d") % eco.gems
+	stat_labels["food"].text = Loc.t("الأكل %d\n%+.1f") % [int(eco.food), eco.rate_food]
+	stat_labels["water"].text = Loc.t("المية %d\n%+.1f") % [int(eco.water), eco.rate_water]
+	stat_labels["energy"].text = Loc.t("الكهربا %d\n%+.1f") % [int(eco.energy), eco.rate_energy]
+	stat_labels["pop"].text = Loc.t("السكان\n%d/%d") % [eco.pop, cap]
+	stat_labels["att"].text = Loc.t("اهتمام الدول\n%d%%") % int(eco.attention)
+	stat_labels["day"].text = Loc.t("اليوم\n%d") % (1 + int(play_time / Data.DAY_LENGTH))
 	for id in tool_buttons:
 		var b: Button = tool_buttons[id]
 		b.visible = quests.is_unlocked(id)
@@ -1130,15 +1130,15 @@ func _toast(msg: String) -> void:
 func _build_shop(root: Control) -> void:
 	shop = _make_overlay(Color(0.0, 0.03, 0.08, 0.75))
 	var vb := shop.get_child(0).get_child(0) as VBoxContainer
-	_overlay_label(vb, "متجر الجواهر", 44, Color(0.45, 0.9, 1.0))
-	_overlay_label(vb, "الجواهر بتخلّص البناء على طول", 20)
+	_overlay_label(vb, Loc.t("متجر الجواهر"), 44, Color(0.45, 0.9, 1.0))
+	_overlay_label(vb, Loc.t("الجواهر بتخلّص البناء على طول"), 20)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(row)
 	for pack in Data.GEM_PACKS:
 		var b := Button.new()
-		b.text = "%s\n%d جوهرة" % [pack["label"], pack["gems"]]
+		b.text = Loc.t("%s\n%d جوهرة") % [pack["label"], pack["gems"]]
 		b.icon = _icon("gems")
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -1151,7 +1151,7 @@ func _build_shop(root: Control) -> void:
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		b.pressed.connect(_buy_gems.bind(pack))
 		row.add_child(b)
-	var close := _overlay_button(vb, "رجوع")
+	var close := _overlay_button(vb, Loc.t("رجوع"))
 	close.pressed.connect(func(): shop.visible = false)
 	shop.visible = false
 	root.add_child(shop)
@@ -1166,4 +1166,4 @@ func _buy_gems(pack: Dictionary) -> void:
 	# in-app products exist in Play Console and the billing plugin is added.
 	if Engine.has_singleton("GodotGooglePlayBilling"):
 		pass
-	_toast("الشراء هيشتغل بعد ما نربطه بجوجل بلاي")
+	_toast(Loc.t("الشراء هيشتغل بعد ما نربطه بجوجل بلاي"))
