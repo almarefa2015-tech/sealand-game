@@ -68,6 +68,9 @@ var quest_bar: ProgressBar
 var quest_tip: Label
 var pointer: HandPointer
 var tutorial: Tutorial
+var construction: Construction
+var shop: Control
+var gem_label: Label
 var popup: Control
 var popup_label: Label
 
@@ -235,6 +238,8 @@ func wave_h(x: float, z: float, t: float, a: float) -> float:
 # ============================================================== grid
 
 func _reset_city() -> void:
+	if construction:
+		construction.clear_all()
 	for c in cells:
 		(cells[c]["node"] as Node3D).queue_free()
 	cells.clear()
@@ -283,7 +288,7 @@ func _counts() -> Dictionary:
 	var d := {}
 	for c in cells:
 		var t: String = cells[c]["type"]
-		if t != "":
+		if t != "" and not cells[c].has("done_at"):
 			d[t] = int(d.get(t, 0)) + 1
 	return d
 
@@ -335,12 +340,19 @@ func _act(c: Vector2i) -> void:
 		_add_cell(c, false)
 	elif sel_tool == "bulldoze":
 		var cell: Dictionary = cells[c]
+		construction.cancel(c, cell)
 		eco.coins += float(Data.BUILDINGS[cell["type"]]["cost"]) * 0.5
 		(cell["bld"] as Node3D).queue_free()
 		cell["bld"] = null
 		cell["type"] = ""
 	else:
 		_build(c, sel_tool)
+		construction.start(c, cells[c])
+		if cells[c].has("done_at") and not FileAccess.file_exists("user://speed_tip"):
+			var tf := FileAccess.open("user://speed_tip", FileAccess.WRITE)
+			if tf:
+				tf.store_string("1")
+			_toast("البناء بياخد وقت. تقدر تسرّعه بالجواهر")
 	eco.coins -= float(def["cost"])
 	_refresh_ui()
 
@@ -648,7 +660,10 @@ func _save() -> void:
 	var arr: Array = []
 	for c in cells:
 		var cell: Dictionary = cells[c]
-		arr.append({"x": c.x, "z": c.y, "plat": cell["plat"], "type": cell["type"]})
+		var item := {"x": c.x, "z": c.y, "plat": cell["plat"], "type": cell["type"]}
+		if cell.has("done_at"):
+			item["done_at"] = cell["done_at"]
+		arr.append(item)
 	var d := {
 		"eco": eco.to_dict(), "cells": arr, "clock": clock, "play": play_time,
 		"next_ship": next_ship, "next_storm": next_storm, "next_coup": next_coup,
@@ -681,6 +696,8 @@ func _load() -> bool:
 		var t := str(item["type"])
 		if t != "":
 			_build(c, t)
+			if item.has("done_at"):
+				construction.start(c, cells[c], float(item["done_at"]))
 			if t == "cabin":
 				cells[c]["fixed"] = true
 	clock = float(d.get("clock", clock))
@@ -743,7 +760,7 @@ func _build_ui() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_theme_constant_override("separation", 6)
 	root.add_child(hud)
-	for key in ["coins", "food", "water", "energy", "pop", "att", "day"]:
+	for key in ["coins", "gems", "food", "water", "energy", "pop", "att", "day"]:
 		var pc := PanelContainer.new()
 		var ps := _neon_style(false, false, 12)
 		ps.shadow_size = 4
@@ -769,6 +786,11 @@ func _build_ui() -> void:
 		pc.add_child(hb)
 		hud.add_child(pc)
 		stat_labels[key] = l
+		if key == "gems":
+			pc.mouse_filter = Control.MOUSE_FILTER_STOP
+			pc.gui_input.connect(func(e: InputEvent):
+				if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+					_open_shop())
 
 	# --- toasts
 	toasts = VBoxContainer.new()
@@ -889,6 +911,10 @@ func _build_ui() -> void:
 		_mark_tutorial_seen()
 		_refresh_ui())
 	root.add_child(tutorial)
+	construction = Construction.new(self)
+	root.add_child(construction)
+	root.move_child(construction, 0)
+	_build_shop(root)
 
 	# --- start screen
 	start_screen = _make_overlay(Color(0.02, 0.07, 0.1, 0.55))
@@ -1069,6 +1095,7 @@ func _refresh_ui() -> void:
 	var counts := _counts()
 	var cap := eco.capacity(counts)
 	stat_labels["coins"].text = "الفلوس\n%d" % int(eco.coins)
+	stat_labels["gems"].text = "جواهر  +\n%d" % eco.gems
 	stat_labels["food"].text = "الأكل %d\n%+.1f" % [int(eco.food), eco.rate_food]
 	stat_labels["water"].text = "المية %d\n%+.1f" % [int(eco.water), eco.rate_water]
 	stat_labels["energy"].text = "الكهربا %d\n%+.1f" % [int(eco.energy), eco.rate_energy]
@@ -1096,3 +1123,47 @@ func _toast(msg: String) -> void:
 	tw.tween_interval(3.0)
 	tw.tween_property(l, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(l.queue_free)
+
+
+# ============================================================== gem shop
+
+func _build_shop(root: Control) -> void:
+	shop = _make_overlay(Color(0.0, 0.03, 0.08, 0.75))
+	var vb := shop.get_child(0).get_child(0) as VBoxContainer
+	_overlay_label(vb, "متجر الجواهر", 44, Color(0.45, 0.9, 1.0))
+	_overlay_label(vb, "الجواهر بتخلّص البناء على طول", 20)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(row)
+	for pack in Data.GEM_PACKS:
+		var b := Button.new()
+		b.text = "%s\n%d جوهرة" % [pack["label"], pack["gems"]]
+		b.icon = _icon("gems")
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width", 56)
+		b.custom_minimum_size = Vector2(170, 150)
+		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_stylebox_override("normal", _neon_style())
+		b.add_theme_stylebox_override("hover", _neon_style(false, true))
+		b.add_theme_stylebox_override("pressed", _neon_style(true))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.pressed.connect(_buy_gems.bind(pack))
+		row.add_child(b)
+	var close := _overlay_button(vb, "رجوع")
+	close.pressed.connect(func(): shop.visible = false)
+	shop.visible = false
+	root.add_child(shop)
+
+
+func _open_shop() -> void:
+	shop.visible = true
+
+
+func _buy_gems(pack: Dictionary) -> void:
+	# Google Play Billing is not connected yet: purchases go live once the
+	# in-app products exist in Play Console and the billing plugin is added.
+	if Engine.has_singleton("GodotGooglePlayBilling"):
+		pass
+	_toast("الشراء هيشتغل بعد ما نربطه بجوجل بلاي")

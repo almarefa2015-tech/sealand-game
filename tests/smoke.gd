@@ -29,6 +29,11 @@ func _initialize() -> void:
 	main.sel_tool = "solar"
 	main._act(Vector2i(1, 1))
 	main._refresh_ui()
+	check("solar under construction", main.cells[Vector2i(1, 1)].has("done_at") and main.quests.index == 0)
+	var g0: int = main.eco.gems
+	main.construction._speed_up(Vector2i(1, 1))
+	check("speed-up costs gems", main.eco.gems < g0 and not main.cells[Vector2i(1, 1)].has("done_at"))
+	main._refresh_ui()
 	check("quest 1 completes", main.quests.index == 1 and main.quests.is_unlocked("desal"))
 	main._act(Vector2i(1, 1))
 	main.quests.unlock_all()
@@ -57,6 +62,12 @@ func _initialize() -> void:
 		main.sel_tool = types[i]
 		main._act(spots[i])
 		check("build " + types[i], main.cells[spots[i]]["type"] == types[i])
+	for c in main.cells:
+		if main.cells[c].has("done_at"):
+			main.cells[c]["done_at"] = 1.0
+	await process_frame
+	await process_frame
+	check("timers finish", main._counts().get("hotel", 0) == 1)
 
 	# economy and events
 	for i in 60:

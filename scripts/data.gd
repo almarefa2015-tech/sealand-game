@@ -21,6 +21,21 @@ const BUILDINGS := {
 	"bulldoze": {"name": "هدم", "cost": 0, "desc": "هدم مبنى واسترجاع نص التكلفة"},
 }
 
+## Seconds each building takes to go up (0 = instant). Speed-ups cost gems.
+const BUILD_TIME := {
+	"dock": 0, "bulldoze": 0,
+	"solar": 15, "desal": 30, "farm": 45, "house": 60,
+	"coop": 120, "fish": 180, "guard": 240,
+	"fuel": 420, "rest": 600, "hotel": 1200,
+}
+
+## Gem packs for the shop (Google Play product ids, filled in when billing is set up).
+const GEM_PACKS := [
+	{"id": "gems_small", "gems": 30, "label": "حفنة جواهر"},
+	{"id": "gems_medium", "gems": 100, "label": "شنطة جواهر"},
+	{"id": "gems_large", "gems": 300, "label": "صندوق جواهر"},
+]
+
 const ORDER := [
 	"dock", "solar", "desal", "farm", "coop", "fish",
 	"house", "fuel", "rest", "hotel", "guard", "bulldoze",

@@ -3,6 +3,7 @@ extends RefCounted
 ## Resource simulation. One call to tick() equals one second of play.
 
 var coins := 150.0
+var gems := 10
 var food := 40.0
 var water := 40.0
 var energy := 20.0
@@ -99,7 +100,7 @@ func ship_pay(c: Dictionary) -> Dictionary:
 
 func to_dict() -> Dictionary:
 	return {
-		"coins": coins, "food": food, "water": water, "energy": energy,
+		"coins": coins, "gems": gems, "food": food, "water": water, "energy": energy,
 		"pop": pop, "attention": attention, "ticks": ticks,
 		"starve": starve, "grow": grow,
 	}
@@ -107,6 +108,7 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	coins = float(d.get("coins", 150.0))
+	gems = int(d.get("gems", 10))
 	food = float(d.get("food", 40.0))
 	water = float(d.get("water", 40.0))
 	energy = float(d.get("energy", 20.0))

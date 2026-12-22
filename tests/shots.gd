@@ -65,6 +65,11 @@ func _initialize() -> void:
 	for c in plan:
 		main.sel_tool = plan[c]
 		main._act(c)
+	for c in main.cells:
+		if main.cells[c].has("done_at"):
+			main.cells[c]["done_at"] = 1.0
+	for i in 3:
+		await process_frame
 	main._spawn_ship("trade")
 	main.ships[0]["node"].position = Vector3(38, 0, 8)
 	main.ships[0]["target"] = Vector3(38, 0, 8)
@@ -95,6 +100,17 @@ func _initialize() -> void:
 	main.storm_left = 100
 	main.storm_k = 1.0
 	await snap("5_storm")
+
+	# a building going up: floating card with timer and gem speed-up
+	main.storm_left = 0
+	main.storm_k = 0.0
+	main.sel_tool = "bulldoze"
+	main._act(Vector2i(1, 1))
+	main.sel_tool = "hotel"
+	main._act(Vector2i(1, 1))
+	main.cam_pitch = 0.55
+	main.cam_dist = 40.0
+	await snap("6_construction")
 
 	print("SHOTS DONE")
 	quit(0)
