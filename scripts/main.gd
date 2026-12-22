@@ -67,6 +67,7 @@ var quest_title: Label
 var quest_bar: ProgressBar
 var quest_tip: Label
 var pointer: HandPointer
+var tutorial: Tutorial
 var popup: Control
 var popup_label: Label
 
@@ -348,7 +349,9 @@ func _act(c: Vector2i) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	if state == State.PLAYING:
+	if state == State.PLAYING and tutorial and tutorial.blocking():
+		pass
+	elif state == State.PLAYING:
 		play_time += delta
 		tick_acc += delta
 		while tick_acc >= 1.0 and state == State.PLAYING:
@@ -880,6 +883,13 @@ func _build_ui() -> void:
 	popup.visible = false
 	root.add_child(popup)
 
+	# --- first-time guide (story, captain, camera lessons)
+	tutorial = Tutorial.new(self)
+	tutorial.finished.connect(func():
+		_mark_tutorial_seen()
+		_refresh_ui())
+	root.add_child(tutorial)
+
 	# --- start screen
 	start_screen = _make_overlay(Color(0.02, 0.07, 0.1, 0.55))
 	var vb := start_screen.get_child(0).get_child(0) as VBoxContainer
@@ -951,7 +961,23 @@ func _overlay_button(parent: Control, text: String) -> Button:
 func _on_new_game() -> void:
 	_reset_city()
 	_start_playing()
-	_toast("اتبع المهام اللي فوق")
+	if _tutorial_seen():
+		_toast("اتبع المهام اللي فوق")
+	else:
+		tutorial.start()
+
+
+const TUT_PATH := "user://tutorial_seen"
+
+
+func _tutorial_seen() -> bool:
+	return FileAccess.file_exists(TUT_PATH)
+
+
+func _mark_tutorial_seen() -> void:
+	var f := FileAccess.open(TUT_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string("1")
 
 
 func _on_continue() -> void:
@@ -1008,7 +1034,7 @@ func _check_quests() -> void:
 
 
 func _update_quest_ui(stats: Dictionary) -> void:
-	quest_panel.visible = state == State.PLAYING and not quests.done()
+	quest_panel.visible = state == State.PLAYING and not quests.done() and not tutorial.active()
 	if quests.done():
 		return
 	var q := quests.current()
@@ -1026,7 +1052,7 @@ func _update_quest_ui(stats: Dictionary) -> void:
 
 func _update_pointer() -> void:
 	var want := false
-	if state == State.PLAYING and not quests.done() and not popup.visible:
+	if state == State.PLAYING and not quests.done() and not popup.visible and not tutorial.active():
 		var tool_id := str(quests.current()["tool"])
 		if tool_id != "" and sel_tool != tool_id and tool_buttons.has(tool_id):
 			var b: Button = tool_buttons[tool_id]

@@ -39,6 +39,10 @@ func _initialize() -> void:
 	main.cam_yaw = 0.9
 	main.cam_pitch = 0.5
 	set_time(0.5)
+	await snap("0a_tut_captain")
+	main.tutorial._go("orbit")
+	await snap("0a_tut_swipe")
+	main.tutorial._go("done")
 	await snap("0b_quest_start")
 
 	main._on_new_game()
