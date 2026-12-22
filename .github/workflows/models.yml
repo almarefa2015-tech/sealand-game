@@ -1,0 +1,43 @@
+name: Fetch CC0 industrial models
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  models:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 4.2 LTS
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 >/dev/null
+          wget -q https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+          tar xf blender-4.2.3-linux-x64.tar.xz
+          echo "$PWD/blender-4.2.3-linux-x64" >> $GITHUB_PATH
+      - name: Download OpenGameArt CC0 industrial packs
+        run: |
+          mkdir -p /tmp/oga && cd /tmp/oga
+          for f in oga_industrial_a52_version.zip; do
+            wget -q -U "Mozilla/5.0" "https://opengameart.org/sites/default/files/$f" -O $f
+            unzip -q -o $f -d pack
+          done
+          find pack -name "*.blend" | head -20
+      - name: Export to glb
+        run: |
+          mkdir -p assets/models/oga
+          i=0
+          find /tmp/oga/pack -name "*.blend" | while read b; do
+            n=$(basename "$b" .blend | tr -c 'A-Za-z0-9_\n-' '_')
+            blender -b "$b" -P tools/oga_export.py -- "assets/models/oga/$n" 2>&1 | grep -E "EXPORTED|FAIL|Error" | head -5
+          done
+          printf "Models from OpenGameArt 'PBR industrial asset pack' (CC0)\nhttps://opengameart.org/content/pbr-industrial-asset-pack\n" > assets/models/oga/LICENSE.txt
+          du -sh assets/models/oga; find assets/models/oga -name "*.glb" | wc -l
+      - name: Commit
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add assets/models/oga
+          git commit -m "CC0 industrial models (OpenGameArt) exported to glb" || exit 0
+          git push
