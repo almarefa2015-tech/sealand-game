@@ -69,7 +69,7 @@ func start() -> void:
 			if ResourceLoader.exists(p):
 				slides.append({"tex": load(p), "text": STORY[i - 1]})
 				break
-	if slides.size() == STORY.size():
+	if not slides.is_empty():
 		_go("story")
 	else:
 		_go("hello")
