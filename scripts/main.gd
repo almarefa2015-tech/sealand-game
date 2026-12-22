@@ -139,6 +139,11 @@ func _build_world() -> void:
 	water.mesh = plane
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://scripts/water.gdshader")
+	water_mat.set_shader_parameter("nmap_a", _noise_tex(0.012, 7, true, 6.0))
+	water_mat.set_shader_parameter("nmap_b", _noise_tex(0.025, 13, true, 4.0))
+	water_mat.set_shader_parameter("foam_noise", _noise_tex(0.02, 29, false, 0.0))
+	water_mat.set_shader_parameter("legs", Vector4(-Factory.LEG_X, 0.0, Factory.LEG_X, 0.0))
+	water_mat.set_shader_parameter("leg_r", Factory.LEG_R)
 	water.material_override = water_mat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water.extra_cull_margin = 16384.0   # vertex shader moves the surface
@@ -199,6 +204,25 @@ func _make_rain() -> GPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emitting = false
 	return p
+
+
+## Seamless noise used by the sea: as a normal map for the small chop, or plain for foam.
+func _noise_tex(freq: float, seed_: int, normal: bool, bump: float) -> NoiseTexture2D:
+	var n := FastNoiseLite.new()
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = freq
+	n.seed = seed_
+	n.fractal_octaves = 4
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.noise = n
+	t.generate_mipmaps = true
+	if normal:
+		t.as_normal_map = true
+		t.bump_strength = bump
+	return t
 
 
 func wave_h(x: float, z: float, t: float, a: float) -> float:
@@ -445,6 +469,9 @@ func _update_sky() -> void:
 	lamp.light_energy = (1.0 - daylight) * 2.5
 
 	water_mat.set_shader_parameter("sky_tint", hor)
+	water_mat.set_shader_parameter("sky_top", top)
+	water_mat.set_shader_parameter("sun_dir", sun.global_transform.basis.z if s > 0.0 else moon.global_transform.basis.z)
+	water_mat.set_shader_parameter("sun_color", sun.light_color.lerp(dusk_hor, dusk * 0.6) if s > 0.0 else Color(0.5, 0.6, 0.9))
 	water_mat.set_shader_parameter("daylight", daylight)
 
 
@@ -674,6 +701,28 @@ func _panel_style(color: Color = Color(0.035, 0.1, 0.14, 0.78), radius: int = 10
 	return s
 
 
+## Glossy neon tile: dark glass body, bright cyan outline and a soft purple glow.
+func _neon_style(selected: bool = false, hover: bool = false, radius: int = 14) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.1, 0.07, 0.24, 0.92) if selected else Color(0.03, 0.06, 0.14, 0.86)
+	if hover:
+		s.bg_color = s.bg_color.lightened(0.12)
+	s.set_corner_radius_all(radius)
+	s.border_color = Color(1.0, 0.82, 0.3) if selected else Color(0.25, 0.78, 1.0, 0.95)
+	s.set_border_width_all(2)
+	s.shadow_color = Color(0.62, 0.25, 1.0, 0.75 if selected else 0.45)
+	s.shadow_size = 9 if selected else 6
+	s.set_content_margin_all(6)
+	s.content_margin_top = 5
+	s.anti_aliasing = true
+	return s
+
+
+func _icon(name: String) -> Texture2D:
+	var p := "res://assets/icons/%s.png" % name
+	return load(p) if ResourceLoader.exists(p) else null
+
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -693,11 +742,28 @@ func _build_ui() -> void:
 	root.add_child(hud)
 	for key in ["coins", "food", "water", "energy", "pop", "att", "day"]:
 		var pc := PanelContainer.new()
-		pc.add_theme_stylebox_override("panel", _panel_style())
+		var ps := _neon_style(false, false, 12)
+		ps.shadow_size = 4
+		pc.add_theme_stylebox_override("panel", ps)
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 4)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := TextureRect.new()
+		ic.texture = _icon(key)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(30, 30)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var l := Label.new()
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		pc.add_child(l)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_color", Color(0.9, 0.97, 1.0))
+		l.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.15))
+		l.add_theme_constant_override("outline_size", 4)
+		hb.add_child(l)
+		hb.add_child(ic)
+		pc.add_child(hb)
 		hud.add_child(pc)
 		stat_labels[key] = l
 
@@ -713,7 +779,7 @@ func _build_ui() -> void:
 	# --- bottom bar: tools
 	bar = VBoxContainer.new()
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -120.0
+	bar.offset_top = -150.0
 	bar.offset_bottom = -8.0
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bar)
@@ -740,11 +806,23 @@ func _build_ui() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		var cost := int(def["cost"])
 		b.text = str(def["name"]) if cost == 0 else "%s\n%d" % [def["name"], cost]
-		b.custom_minimum_size = Vector2(84, 58)
-		b.add_theme_stylebox_override("normal", _panel_style())
-		b.add_theme_stylebox_override("hover", _panel_style(Color(0.08, 0.18, 0.24, 0.85)))
-		b.add_theme_stylebox_override("pressed", _panel_style(Color(0.45, 0.33, 0.08, 0.9)))
-		b.add_theme_stylebox_override("hover_pressed", _panel_style(Color(0.5, 0.37, 0.1, 0.9)))
+		b.custom_minimum_size = Vector2(86, 92)
+		b.icon = _icon(id)
+		b.expand_icon = false
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.add_theme_constant_override("icon_max_width", 40)
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_color_override("font_color", Color(0.86, 0.95, 1.0))
+		b.add_theme_color_override("font_pressed_color", Color(1.0, 0.9, 0.55))
+		b.add_theme_color_override("font_hover_pressed_color", Color(1.0, 0.9, 0.55))
+		b.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.15))
+		b.add_theme_constant_override("outline_size", 4)
+		b.add_theme_stylebox_override("normal", _neon_style())
+		b.add_theme_stylebox_override("hover", _neon_style(false, true))
+		b.add_theme_stylebox_override("pressed", _neon_style(true))
+		b.add_theme_stylebox_override("hover_pressed", _neon_style(true, true))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		b.pressed.connect(_select_tool.bind(id))
 		if id == sel_tool:
 			b.button_pressed = true

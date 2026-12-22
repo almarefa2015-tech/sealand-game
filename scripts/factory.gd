@@ -26,7 +26,7 @@ static func _mat(color: Color, o: Dictionary = {}) -> StandardMaterial3D:
 
 
 static func _finish(mi: MeshInstance3D, color: Color, o: Dictionary) -> void:
-	mi.material_override = _mat(color, o)
+	mi.material_override = o["mat"] if o.has("mat") else _mat(color, o)
 	if o.has("alpha"):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -76,6 +76,130 @@ static func ball(parent: Node3D, r: float, pos: Vector3, color: Color, o: Dictio
 
 static func _hex(s: String) -> Color:
 	return Color.html(s)
+
+
+# ---------------------------------------------------------------- real materials
+
+const TEX_DIR := "res://assets/textures/"
+static var _tex_cache := {}
+
+## Textured PBR material from the CC0 Poly Haven set in assets/textures (colour, normal,
+## roughness). Triplanar mapping, so any box or cylinder gets an even texel size of
+## `tile` world units per texture repeat without UVs.
+static func tex(id: String, tint: Color = Color.WHITE, tile: float = 2.0, metal: float = 0.0, o: Dictionary = {}) -> StandardMaterial3D:
+	var key := "%s|%s|%.2f|%.2f|%s" % [id, tint.to_html(), tile, metal, str(o)]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var m := StandardMaterial3D.new()
+	var diff := TEX_DIR + id + "_diff.jpg"
+	if ResourceLoader.exists(diff):
+		m.albedo_texture = load(diff)
+		var nor := TEX_DIR + id + "_nor.jpg"
+		if ResourceLoader.exists(nor):
+			m.normal_enabled = true
+			m.normal_texture = load(nor)
+			m.normal_scale = float(o.get("bump", 1.0))
+		var rough := TEX_DIR + id + "_rough.jpg"
+		if ResourceLoader.exists(rough):
+			m.roughness_texture = load(rough)
+	m.albedo_color = tint
+	m.metallic = metal
+	m.roughness = float(o.get("rough", 1.0))
+	m.uv1_triplanar = true
+	m.uv1_triplanar_sharpness = 6.0
+	m.uv1_scale = Vector3.ONE / tile
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if o.has("emit"):
+		m.emission_enabled = true
+		m.emission = o["emit"]
+		m.emission_energy_multiplier = float(o.get("emit_k", 1.0))
+	_tex_cache[key] = m
+	return m
+
+
+## Commonly used finishes.
+static func steel() -> StandardMaterial3D:
+	return tex("painted_metal_shutter", Color(0.75, 0.77, 0.78), 1.5, 0.6, {"rough": 0.8})
+static func yellow_paint() -> StandardMaterial3D:
+	return tex("rusty_metal_02", Color(1.0, 0.78, 0.18), 1.2, 0.3)
+static func red_paint() -> StandardMaterial3D:
+	return tex("rusty_painted_metal", Color(1.0, 1.0, 1.0), 2.5, 0.3)
+static func white_tank() -> StandardMaterial3D:
+	return tex("rusty_metal_02", Color(0.96, 0.97, 0.98), 2.5, 0.25)
+static func concrete() -> StandardMaterial3D:
+	return tex("dirty_concrete", Color(0.92, 0.92, 0.9), 4.0)
+static func rubber() -> StandardMaterial3D:
+	return _mat(_hex("18191b"), {"rough": 0.95})
+static func glass() -> StandardMaterial3D:
+	return _mat(_hex("1f3440"), {"rough": 0.08, "metal": 0.6})
+
+
+## Cylinder from point a to point b (pipes, braces, rails, ladder rungs).
+static func rod(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material, seg: int = 10) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := CylinderMesh.new()
+	var d := b - a
+	m.top_radius = r
+	m.bottom_radius = r
+	m.height = d.length()
+	m.radial_segments = seg
+	m.rings = 1
+	mi.mesh = m
+	var y := d.normalized()
+	var ref := Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT
+	var x := y.cross(ref).normalized()
+	var z := x.cross(y)
+	mi.transform = Transform3D(Basis(x, y, z), (a + b) * 0.5)
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+## Ring (stiffener, flange, life ring, tyre) centred at pos, lying flat unless rotated.
+static func ring(parent: Node3D, r_in: float, r_out: float, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = r_in
+	t.outer_radius = r_out
+	t.rings = 32
+	t.ring_segments = 8
+	mi.mesh = t
+	mi.position = pos
+	mi.rotation = rot
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi
+
+
+## Vertical ladder: two stiles and rungs every 0.3, standing out from a wall along `out`.
+static func ladder(parent: Node3D, base: Vector3, h: float, side: Vector3, mat: Material) -> void:
+	var w := side.normalized() * 0.22
+	rod(parent, base - w, base - w + Vector3(0, h, 0), 0.025, mat, 6)
+	rod(parent, base + w, base + w + Vector3(0, h, 0), 0.025, mat, 6)
+	var y := 0.25
+	while y < h:
+		rod(parent, base - w + Vector3(0, y, 0), base + w + Vector3(0, y, 0), 0.018, mat, 5)
+		y += 0.3
+
+
+## Hand rail from a to b at deck height y0: posts every ~1.3 m, top and knee rails, toe plate.
+static func railing(parent: Node3D, a: Vector3, b: Vector3, mat: Material) -> void:
+	var d := b - a
+	var n := maxi(1, int(ceil(d.length() / 1.3)))
+	for i in n + 1:
+		var p := a + d * (float(i) / n)
+		rod(parent, p, p + Vector3(0, 1.1, 0), 0.035, mat, 8)
+	rod(parent, a + Vector3(0, 1.1, 0), b + Vector3(0, 1.1, 0), 0.04, mat, 8)
+	rod(parent, a + Vector3(0, 0.6, 0), b + Vector3(0, 0.6, 0), 0.03, mat, 8)
+	var toe := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	var flat := Vector3(d.x, 0.0, d.z)
+	bm.size = Vector3(flat.length(), 0.12, 0.03)
+	toe.mesh = bm
+	toe.position = (a + b) * 0.5 + Vector3(0, 0.06, 0)
+	toe.rotation.y = -atan2(flat.z, flat.x)
+	toe.material_override = mat
+	parent.add_child(toe)
 
 
 # ---------------------------------------------------------------- GLB models
@@ -152,21 +276,100 @@ static func make(type: String) -> Node3D:
 	return g
 
 
+const LEG_X := 5.2   # the two concrete towers under the deck (also used by the sea foam)
+const LEG_R := 2.6
+
+
+## The old sea fort: two hollow concrete towers carrying a steel deck, like Roughs Tower.
+## The deck top is at y = 1.0, where buildings stand.
 static func make_platform() -> Node3D:
-	# the Rodin platform has its deck about 0.25 of its height below the rail tops,
-	# so put the rail top high enough that the deck lands at y = 1.0 where buildings stand
-	var span := Data.CELL * 3.0
-	var model := load_glb("platform", span, 1.0 + 0.129 * span)
-	if model != null:
-		return model
 	var g := Node3D.new()
-	var concrete := _hex("8a8d8c")
-	box(g, Vector3(span, 1.2, span), Vector3(0, -0.2, 0), concrete, {"rough": 0.9})
-	for s in [-1.0, 1.0]:
-		box(g, Vector3(span, 0.5, 0.15), Vector3(0, 1.0, s * span * 0.5), _hex("c9a227"), {"metal": 0.5})
-		box(g, Vector3(0.15, 0.5, span), Vector3(s * span * 0.5, 1.0, 0), _hex("c9a227"), {"metal": 0.5})
-		cyl(g, 1.7, 11.0, Vector3(s * span * 0.32, -10.0, 0), _hex("7a5a48"), {"rough": 0.95})
-		cyl(g, 1.78, 0.6, Vector3(s * span * 0.32, -0.4, 0), _hex("3d5a54"))
+	var span := Data.CELL * 3.0
+	var half := span * 0.5
+	var deck_mat := tex("metal_plate", Color(0.82, 0.84, 0.8), 1.6, 0.5)
+	var beam_mat := tex("green_metal_rust", Color(0.75, 0.8, 0.78), 2.0, 0.4)
+	var tread := tex("metal_grate_rusty", Color(0.95, 0.9, 0.85), 1.0, 0.4)
+	var moss := tex("concrete_moss", Color(0.7, 0.72, 0.6), 3.0)
+	var yel := yellow_paint()
+	var stl := steel()
+
+	# deck plate and its painted edge skirt
+	box(g, Vector3(span, 0.3, span), Vector3(0, 0.7, 0), Color.WHITE, {"mat": deck_mat})
+	for sgn in [-1.0, 1.0]:
+		box(g, Vector3(span + 0.1, 0.55, 0.12), Vector3(0, 0.35, sgn * (half + 0.02)), Color.WHITE, {"mat": beam_mat})
+		box(g, Vector3(0.12, 0.55, span + 0.1), Vector3(sgn * (half + 0.02), 0.35, 0), Color.WHITE, {"mat": beam_mat})
+	# girder grid under the deck
+	for i in 7:
+		var k := -half + 0.6 + i * (span - 1.2) / 6.0
+		box(g, Vector3(span - 0.4, 0.45, 0.22), Vector3(0, 0.25, k), Color.WHITE, {"mat": beam_mat})
+		box(g, Vector3(0.22, 0.45, span - 0.4), Vector3(k, 0.25, 0), Color.WHITE, {"mat": beam_mat})
+
+	# the two concrete towers, green and stained near the water line
+	for sx in [-1.0, 1.0]:
+		var x: float = sx * LEG_X
+		cyl(g, LEG_R, 16.0, Vector3(x, -16.0, 0), Color.WHITE, {"mat": concrete(), "seg": 40})
+		cyl(g, LEG_R + 0.03, 1.8, Vector3(x, -1.2, 0), Color.WHITE, {"mat": moss, "seg": 40})
+		cyl(g, LEG_R + 0.25, 0.35, Vector3(x, -0.1, 0), Color.WHITE, {"mat": beam_mat, "seg": 40})
+		# diagonal struts from tower to the deck edges
+		for sz in [-1.0, 1.0]:
+			rod(g, Vector3(x, -0.6, sz * (LEG_R - 0.2)), Vector3(x + sx * 1.8, 0.1, sz * (half - 0.8)), 0.14, beam_mat)
+			rod(g, Vector3(x, -0.6, sz * (LEG_R - 0.2)), Vector3(x - sx * 2.5, 0.1, sz * (half - 0.8)), 0.14, beam_mat)
+
+	# hand rails on the deck edge, with gangway openings at each cell where docks attach
+	var y0 := 1.0
+	for side in 4:
+		var dir := Vector3.RIGHT if side < 2 else Vector3.BACK
+		var nrm := (Vector3.BACK if side == 0 else Vector3.FORWARD) if side < 2 else (Vector3.RIGHT if side == 2 else Vector3.LEFT)
+		var edge := nrm * (half - 0.12)
+		var marks := [-half + 0.2, -Data.CELL - 1.3, -Data.CELL + 1.3, -1.3, 1.3, Data.CELL - 1.3, Data.CELL + 1.3, half - 0.2]
+		for j in 4:
+			var a: float = marks[j * 2]
+			var b: float = marks[j * 2 + 1]
+			railing(g, edge + dir * a + Vector3(0, y0, 0), edge + dir * b + Vector3(0, y0, 0), yel)
+		# rubber tyres hung on the deck edge as fenders
+		for f in [-Data.CELL, 0.0, Data.CELL]:
+			ring(g, 0.22, 0.42, edge + nrm * 0.25 + dir * (f + 2.0) + Vector3(0, 0.2, 0), rubber(), Vector3(PI / 2, atan2(nrm.x, nrm.z), 0))
+
+	# bollards, a life ring and flood lights on the corners
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			var c := Vector3(cx * (half - 0.7), y0, cz * (half - 0.7))
+			cyl(g, 0.22, 0.55, c, Color.WHITE, {"mat": tex("rusty_metal_02", Color(0.25, 0.27, 0.3), 1.0, 0.6)})
+			cyl(g, 0.3, 0.08, c + Vector3(0, 0.55, 0), Color.WHITE, {"mat": tex("rusty_metal_02", Color(0.25, 0.27, 0.3), 1.0, 0.6)})
+			if cx * cz > 0.0:
+				var pole := c + Vector3(-cx * 0.6, 0, 0)
+				rod(g, pole, pole + Vector3(0, 4.2, 0), 0.07, stl)
+				rod(g, pole + Vector3(0, 4.2, 0), pole + Vector3(-cx * 0.7, 4.2, -cz * 0.7), 0.05, stl)
+				box(g, Vector3(0.45, 0.25, 0.3), pole + Vector3(-cx * 0.7, 4.0, -cz * 0.7), _hex("fff2c8"), {"emit": 1.6})
+			else:
+				ring(g, 0.2, 0.36, c + Vector3(cx * 0.45, 0.9, 0), _mat(_hex("e8542b"), {"rough": 0.6}), Vector3(0, 0, PI / 2))
+
+	# steel stair down one tower to a boat landing just above the sea
+	var land := Vector3(-4.3, -0.9, half + 1.0)
+	box(g, Vector3(2.6, 0.15, 1.6), land, Color.WHITE, {"mat": tread})
+	railing(g, land + Vector3(-1.25, 0.15, 0.75), land + Vector3(1.25, 0.15, 0.75), yel)
+	for i in 8:
+		var st := land + Vector3(1.6 + i * 0.32, 0.15 + i * 0.24, -0.4)
+		box(g, Vector3(0.32, 0.05, 0.8), st, Color.WHITE, {"mat": tread})
+	rod(g, land + Vector3(1.4, 0.15, -0.8), land + Vector3(4.2, 2.1, -0.8), 0.05, beam_mat)
+	rod(g, land + Vector3(1.4, 0.15, 0.0), land + Vector3(4.2, 2.1, 0.0), 0.05, beam_mat)
+	rod(g, land + Vector3(1.4, 1.1, 0.0), land + Vector3(4.2, 3.0, 0.0), 0.035, yel)
+	for px in [-1.0, 1.0]:
+		for pz in [-0.6, 0.6]:
+			rod(g, land + Vector3(px * 1.1, 0.0, pz), land + Vector3(px * 1.1, -4.0, pz), 0.08, beam_mat)
+	rod(g, land + Vector3(3.9, 1.9, -0.4), Vector3(land.x + 3.9, 0.45, half), 0.07, beam_mat)
+
+	# a small davit crane for hauling supplies up from boats
+	var cr := Vector3(half - 1.4, y0, -half + 1.4)
+	cyl(g, 0.3, 0.4, cr, Color.WHITE, {"mat": beam_mat})
+	cyl(g, 0.16, 3.2, cr + Vector3(0, 0.4, 0), Color.WHITE, {"mat": yel})
+	rod(g, cr + Vector3(0, 3.4, 0), cr + Vector3(1.9, 3.9, -1.9), 0.11, yel)
+	rod(g, cr + Vector3(0, 1.6, 0), cr + Vector3(1.0, 3.6, -1.0), 0.06, yel)
+	rod(g, cr + Vector3(1.85, 3.85, -1.85), cr + Vector3(1.85, 1.6, -1.85), 0.012, _mat(_hex("222222")))
+	box(g, Vector3(0.18, 0.25, 0.12), cr + Vector3(1.85, 1.35, -1.85), _hex("333333"), {"metal": 0.7})
+	# pipe runs along two edges
+	for k in [0.0, 0.25]:
+		rod(g, Vector3(-half + 1.0, y0 + 0.18 + k, half - 0.55), Vector3(half - 1.0, y0 + 0.18 + k, half - 0.55), 0.09, stl)
 	return g
 
 
@@ -213,12 +416,39 @@ static func _solar(g: Node3D) -> void:
 
 
 static func _desal(g: Node3D) -> void:
-	cyl(g, 1.1, 2.4, Vector3(-0.7, 0, 0), _hex("e8ecee"))
-	cyl(g, 1.13, 0.3, Vector3(-0.7, 1.1, 0), _hex("2f8fc0"))
-	ball(g, 1.1, Vector3(-0.7, 2.4, 0), _hex("e8ecee"))
-	box(g, Vector3(1.2, 1.2, 1.6), Vector3(1.2, 0, 0), _hex("6b7b86"))
-	cyl(g, 0.15, 2.0, Vector3(0.3, 0, 0.9), _hex("4a8fb0"))
-
+	# desalination: a weathered white storage tank on a concrete pad, a reverse-osmosis
+	# skid in a blue enclosure, and the pipework between them
+	var wt := white_tank()
+	var stl := steel()
+	var yel := yellow_paint()
+	box(g, Vector3(4.2, 0.18, 3.4), Vector3(0, 0, 0), Color.WHITE, {"mat": concrete()})
+	var c := Vector3(-0.85, 0.18, 0)
+	cyl(g, 1.05, 2.7, c, Color.WHITE, {"mat": wt, "seg": 40})
+	var dome := ball(g, 1.05, c + Vector3(0, 2.7, 0), Color.WHITE, {"mat": wt})
+	dome.scale = Vector3(1, 0.32, 1)
+	for y in [0.05, 0.75, 1.45, 2.15]:
+		ring(g, 1.04, 1.1, c + Vector3(0, y, 0), stl)
+	ring(g, 0.98, 1.06, c + Vector3(0, 3.05, 0), yel)
+	for i in 10:
+		var a := i * TAU / 10.0
+		rod(g, c + Vector3(cos(a) * 1.02, 2.72, sin(a) * 1.02), c + Vector3(cos(a) * 1.02, 3.05, sin(a) * 1.02), 0.02, yel, 6)
+	ladder(g, c + Vector3(0, 0, 1.12), 3.0, Vector3.RIGHT, yel)
+	box(g, Vector3(0.5, 0.12, 0.3), c + Vector3(-0.2, 3.25, 0.2), _hex("1d6fa5"), {"emit": 0.0})
+	# RO skid
+	var sk := Vector3(1.25, 0.18, -0.2)
+	box(g, Vector3(1.5, 1.3, 2.2), sk, Color.WHITE, {"mat": tex("blue_metal_plate", Color.WHITE, 1.5, 0.4)})
+	box(g, Vector3(1.6, 0.08, 2.3), sk + Vector3(0, 1.3, 0), Color.WHITE, {"mat": tex("corrugated_iron", Color(0.85, 0.87, 0.9), 1.0, 0.5)})
+	for z in [-0.5, 0.0, 0.5]:
+		rod(g, sk + Vector3(-0.2, 1.55, z), sk + Vector3(0.6, 1.55, z), 0.12, wt)
+		ring(g, 0.1, 0.15, sk + Vector3(-0.2, 1.55, z), stl, Vector3(0, 0, PI / 2))
+	box(g, Vector3(0.02, 0.5, 0.7), sk + Vector3(0.76, 0.45, 0.4), _hex("0e1a22"), {"metal": 0.6, "rough": 0.1})
+	# pipes: tank to skid, and the sea intake going over the edge
+	var pm := tex("rusty_metal_02", Color(0.55, 0.6, 0.65), 1.0, 0.6)
+	rod(g, c + Vector3(0.9, 0.5, 0.4), sk + Vector3(-0.75, 0.5, 0.4), 0.09, pm)
+	rod(g, c + Vector3(0.9, 1.6, -0.3), sk + Vector3(-0.75, 1.0, -0.3), 0.07, pm)
+	ring(g, 0.07, 0.17, sk + Vector3(-0.95, 0.5, 0.4), _mat(_hex("c0262b")), Vector3(0, 0, PI / 2))
+	rod(g, sk + Vector3(0.5, 0.3, 1.1), sk + Vector3(0.5, 0.3, 1.6), 0.1, pm)
+	rod(g, sk + Vector3(0.5, 0.3, 1.6), sk + Vector3(0.5, -1.2, 1.6), 0.1, pm)
 
 static func _farm(g: Node3D) -> void:
 	box(g, Vector3(3.8, 0.2, 3.8), Vector3.ZERO, _hex("555d57"))
@@ -258,13 +488,41 @@ static func _house(g: Node3D) -> void:
 
 
 static func _fuel(g: Node3D) -> void:
-	cyl(g, 0.8, 1.8, Vector3(-0.9, 0, -0.7), _hex("d23b2f"))
-	cyl(g, 0.8, 1.8, Vector3(0.9, 0, -0.7), _hex("d23b2f"))
-	box(g, Vector3(3.4, 0.15, 1.6), Vector3(0, 2.0, 1.0), _hex("f2b84b"))
-	for x in [-1.5, 1.5]:
-		cyl(g, 0.06, 2.0, Vector3(x, 0, 1.6), _hex("888888"))
-	box(g, Vector3(0.5, 1.0, 0.4), Vector3(0, 0, 1.0), _hex("dddddd"))
-
+	# fuel station: two horizontal tanks on concrete saddles with a catwalk, and a
+	# canopy with a pump at the front for the passing boats
+	var rp := red_paint()
+	var stl := steel()
+	var yel := yellow_paint()
+	var tread := tex("metal_grate_rusty", Color(0.95, 0.9, 0.85), 1.0, 0.4)
+	box(g, Vector3(4.2, 0.15, 4.0), Vector3(0, 0, 0), Color.WHITE, {"mat": concrete()})
+	for x in [-0.95, 0.95]:
+		var base := Vector3(x, 0.15, -0.9)
+		for z in [-0.9, 0.9]:
+			box(g, Vector3(1.2, 0.45, 0.35), base + Vector3(0, 0, z), Color.WHITE, {"mat": concrete()})
+		var t := cyl(g, 0.72, 2.6, base + Vector3(0, 1.17, -1.3), Color.WHITE, {"mat": rp, "seg": 32})
+		t.rotation.x = PI / 2
+		t.position = base + Vector3(0, 1.17, 0)
+		for z in [-1.3, 1.3]:
+			var cap := ball(g, 0.72, base + Vector3(0, 1.17, z), Color.WHITE, {"mat": rp})
+			cap.scale = Vector3(1, 1, 0.35)
+		for z in [-0.7, 0.0, 0.7]:
+			ring(g, 0.71, 0.76, base + Vector3(0, 1.17, z), stl, Vector3(PI / 2, 0, 0))
+		cyl(g, 0.16, 0.2, base + Vector3(0, 1.85, 0.4), Color.WHITE, {"mat": stl})
+		rod(g, base + Vector3(0, 1.9, -0.5), base + Vector3(0, 2.3, -0.5), 0.05, stl)
+	# catwalk between the tanks
+	box(g, Vector3(0.6, 0.06, 2.6), Vector3(0, 1.95, -0.9), Color.WHITE, {"mat": tread})
+	railing(g, Vector3(-0.3, 2.0, -2.2), Vector3(-0.3, 2.0, 0.4), yel)
+	ladder(g, Vector3(0, 0.15, 0.45), 1.85, Vector3.RIGHT, yel)
+	# canopy over the pump
+	for x in [-1.6, 1.6]:
+		rod(g, Vector3(x, 0.15, 1.6), Vector3(x, 2.4, 1.6), 0.08, stl)
+	box(g, Vector3(3.6, 0.12, 1.6), Vector3(0, 2.4, 1.3), Color.WHITE, {"mat": tex("corrugated_iron", Color(0.9, 0.9, 0.9), 1.0, 0.5)})
+	box(g, Vector3(3.7, 0.25, 0.05), Vector3(0, 2.3, 2.12), _hex("f2b84b"), {"emit": 0.4})
+	# pump with a hose
+	box(g, Vector3(0.6, 1.1, 0.4), Vector3(0, 0.15, 1.5), Color.WHITE, {"mat": tex("rusty_metal_02", Color(0.92, 0.92, 0.9), 0.8, 0.3)})
+	box(g, Vector3(0.45, 0.3, 0.02), Vector3(0, 0.85, 1.71), _hex("142430"), {"emit": 0.0})
+	rod(g, Vector3(0.3, 0.9, 1.55), Vector3(0.45, 0.4, 1.9), 0.03, rubber())
+	rod(g, Vector3(-0.95, 0.4, 0.4), Vector3(-0.2, 0.4, 1.5), 0.06, stl)
 
 static func _rest(g: Node3D) -> void:
 	box(g, Vector3(3.0, 1.8, 2.4), Vector3(0, 0, -0.3), _hex("d9a066"))
@@ -283,13 +541,57 @@ static func _hotel(g: Node3D) -> void:
 
 
 static func _guard(g: Node3D) -> void:
-	cyl(g, 0.9, 3.0, Vector3.ZERO, _hex("77807a"), {"rough": 0.9}, 0.75)
-	box(g, Vector3(2.0, 0.9, 2.0), Vector3(0, 3.0, 0), _hex("4a5560"))
-	box(g, Vector3(2.2, 0.15, 2.2), Vector3(0, 3.9, 0), _hex("2c3338"))
-	cyl(g, 0.05, 1.5, Vector3(0.8, 4.05, 0.8), _hex("aaaaaa"))
-	box(g, Vector3(0.7, 0.4, 0.03), Vector3(1.15, 5.1, 0.8), _hex("b01010"))
-	ball(g, 0.15, Vector3(0, 3.45, 1.02), _hex("fff2c0"), {"emit": 2.5})
-
+	# guard tower: braced steel legs, a corrugated cabin with windows, a search light
+	var stl := tex("rusty_metal_02", Color(0.45, 0.5, 0.48), 1.0, 0.6)
+	var yel := yellow_paint()
+	var h := 3.4
+	box(g, Vector3(2.4, 0.15, 2.4), Vector3.ZERO, Color.WHITE, {"mat": concrete()})
+	var lo := 1.05
+	var hi := 0.8
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for i in 4:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[(i + 1) % 4]
+		rod(g, Vector3(a.x * lo, 0.15, a.y * lo), Vector3(a.x * hi, h, a.y * hi), 0.07, stl)
+		for k in 3:
+			var y1 := 0.15 + k * (h - 0.15) / 3.0
+			var y2 := 0.15 + (k + 1) * (h - 0.15) / 3.0
+			var s1 := lerpf(lo, hi, float(k) / 3.0)
+			var s2 := lerpf(lo, hi, float(k + 1) / 3.0)
+			rod(g, Vector3(a.x * s1, y1, a.y * s1), Vector3(b.x * s2, y2, b.y * s2), 0.03, stl, 6)
+			rod(g, Vector3(b.x * s1, y1, b.y * s1), Vector3(a.x * s2, y2, a.y * s2), 0.03, stl, 6)
+			rod(g, Vector3(a.x * s2, y2, a.y * s2), Vector3(b.x * s2, y2, b.y * s2), 0.03, stl, 6)
+	ladder(g, Vector3(0, 0.15, 0.95), h, Vector3.RIGHT, yel)
+	# cabin
+	box(g, Vector3(2.3, 0.12, 2.3), Vector3(0, h, 0), Color.WHITE, {"mat": tex("metal_grate_rusty", Color.WHITE, 1.0, 0.4)})
+	var wall := tex("container_side", Color(0.62, 0.68, 0.62), 1.6, 0.4)
+	box(g, Vector3(1.9, 0.7, 1.9), Vector3(0, h + 0.12, 0), Color.WHITE, {"mat": wall})
+	box(g, Vector3(1.92, 0.55, 1.92), Vector3(0, h + 0.82, 0), Color.WHITE, {"mat": glass()})
+	for cx in [-1.0, 1.0]:
+		for cz in [-1.0, 1.0]:
+			rod(g, Vector3(cx * 0.94, h + 0.8, cz * 0.94), Vector3(cx * 0.94, h + 1.4, cz * 0.94), 0.04, wall)
+	var roof := box(g, Vector3(2.5, 0.1, 2.5), Vector3(0, h + 1.37, 0), Color.WHITE, {"mat": tex("rusty_corrugated_iron", Color.WHITE, 1.2, 0.4)})
+	roof.rotation.x = 0.06
+	box(g, Vector3(0.35, 0.3, 0.5), Vector3(0.3, h + 1.05, 0.5), _hex("ffd890"), {"emit": 1.2})
+	railing(g, Vector3(-1.1, h + 0.12, 1.1), Vector3(1.1, h + 0.12, 1.1), yel)
+	# search light on the roof
+	var sl := Vector3(0.6, h + 1.47, 0.6)
+	cyl(g, 0.12, 0.15, sl, Color.WHITE, {"mat": stl})
+	var lamp := cyl(g, 0.17, 0.32, sl + Vector3(0, 0.3, 0), Color.WHITE, {"mat": stl})
+	lamp.rotation.x = PI / 2.4
+	ball(g, 0.14, sl + Vector3(0, 0.33, 0.16), _hex("fff6d8"), {"emit": 3.0})
+	# Sealand flag
+	var fp := Vector3(-0.85, h + 1.42, -0.85)
+	rod(g, fp, fp + Vector3(0, 1.8, 0), 0.03, steel())
+	var flag := Node3D.new()
+	flag.position = fp + Vector3(0.48, 1.5, 0)
+	g.add_child(flag)
+	box(flag, Vector3(0.9, 0.55, 0.02), Vector3(0, -0.27, 0), _hex("c8102e"))
+	var lower := box(flag, Vector3(0.9, 0.55, 0.021), Vector3(0, -0.27, 0), _hex("111111"))
+	lower.scale = Vector3(1, 0.5, 1)
+	lower.position.y = -0.55 + 0.07
+	var band := box(flag, Vector3(1.1, 0.1, 0.025), Vector3(0, -0.27, 0), _hex("ffffff"))
+	band.rotation.z = 0.55
 
 static func _cabin(g: Node3D) -> void:
 	box(g, Vector3(4.0, 2.4, 3.4), Vector3.ZERO, _hex("d8d2c4"))
