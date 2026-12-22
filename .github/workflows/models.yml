@@ -20,10 +20,16 @@ jobs:
       - name: Download OpenGameArt CC0 industrial packs
         run: |
           mkdir -p /tmp/oga && cd /tmp/oga
-          for f in oga_industrial_a52_version.zip; do
-            wget -q -U "Mozilla/5.0" "https://opengameart.org/sites/default/files/$f" -O $f
-            unzip -q -o $f -d pack
+          for page in pbr-industrial-asset-pack high-quality-industrial-asset-pack; do
+            wget -q -U "Mozilla/5.0" "https://opengameart.org/content/$page" -O page.html
+            grep -o 'https://opengameart.org/sites/default/files/[^"]*\.zip' page.html | sort -u | tee -a urls.txt
           done
+          grep -v baked urls.txt > use.txt || cp urls.txt use.txt
+          i=0
+          while read u; do
+            i=$((i+1)); wget -q -U "Mozilla/5.0" "$u" -O p$i.zip && unzip -q -o p$i.zip -d pack/p$i || echo "fail $u"
+          done < use.txt
+          find pack -name "*.blend" -o -name "*.fbx" -o -name "*.obj" | head -40
           find pack -name "*.blend" | head -20
       - name: Export to glb
         run: |
