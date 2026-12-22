@@ -28,8 +28,8 @@ jobs:
           i=0
           while read u; do
             i=$((i+1))
-            curl -fL -A "Mozilla/5.0" -e "https://opengameart.org/" "$u" -o p$i.zip -w "http %{http_code} size %{size_download}\n" || echo "curl fail $u"
-            file p$i.zip; unzip -q -o p$i.zip -d pack/p$i || echo "unzip fail $u"
+            curl -sfL -A "Mozilla/5.0" -e "https://opengameart.org/" "$u" -o p$i.zip -w "http %{http_code} size %{size_download}\n" || echo "curl fail $u"
+            python3 -c "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print(len(z.namelist()),z.namelist()[:15]);z.extractall(sys.argv[2])" p$i.zip pack/p$i || echo "unzip fail $u"
           done < use.txt
           find pack -type f | sed "s/.*\\.//" | sort | uniq -c; find pack -name "*.blend" | head -40
           find pack -name "*.blend" | head -20
