@@ -1,0 +1,62 @@
+name: Build CC0 props (Poly Haven)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  props:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 4.2 LTS
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 >/dev/null
+          wget -q https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+          tar xf blender-4.2.3-linux-x64.tar.xz
+          echo "$PWD/blender-4.2.3-linux-x64" >> $GITHUB_PATH
+      - name: Download glTF 1k
+        run: |
+          for id in modular_wooden_pier lifebuoy Barrel_01 propane_tank portable_generator exterior_aircon_unit street_lamp_01 wooden_crate_01 plastic_crate_01 outdoor_table_chair_set_01 ocean_buoy wooden_picnic_table metal_jerrycan planter_box_01; do
+            python3 - "$id" <<'EOF' || echo "download fail $id"
+          import json,sys,urllib.request,os
+          id=sys.argv[1]
+          H={'User-Agent':'Mozilla/5.0 SealandGame'}
+          get=lambda u: urllib.request.urlopen(urllib.request.Request(u,headers=H)).read()
+          f=json.loads(get(f"https://api.polyhaven.com/files/{id}"))
+          g=f['gltf']['1k']['gltf']
+          d=f"/tmp/g/{id}"; os.makedirs(d,exist_ok=True)
+          open(f"{d}/{id}.gltf",'wb').write(get(g['url']))
+          for rel,info in g.get('include',{}).items():
+              p=os.path.join(d,rel); os.makedirs(os.path.dirname(p),exist_ok=True); open(p,'wb').write(get(info['url']))
+          print('ok',id)
+          EOF
+          done
+      - name: Extract small glbs
+        run: |
+          mkdir -p assets/models/props
+          x() { blender -b --factory-startup -P tools/ph_extract.py -- "/tmp/g/$1/$1.gltf" "$2" "$3" "$4" 2>&1 | grep -E "EXPORTED|NO ROOT|Error" | head -3; }
+          x modular_wooden_pier modular_wooden_pier_section_01 assets/models/dock.glb 1024
+          x lifebuoy "*" assets/models/props/lifebuoy.glb 512
+          x Barrel_01 "*" assets/models/props/barrel.glb 512
+          x propane_tank "*" assets/models/props/propane.glb 512
+          x portable_generator "*" assets/models/props/generator.glb 512
+          x exterior_aircon_unit exterior_aircon_unit assets/models/props/aircon.glb 512
+          x street_lamp_01 "*" assets/models/props/lamp.glb 512
+          x wooden_crate_01 "*" assets/models/props/crate.glb 512
+          x plastic_crate_01 "*" assets/models/props/plastic_crate.glb 512
+          x outdoor_table_chair_set_01 "*" assets/models/props/cafe_set.glb 512
+          x ocean_buoy "*" assets/models/props/buoy.glb 512
+          x wooden_picnic_table "*" assets/models/props/picnic.glb 512
+          x metal_jerrycan "*" assets/models/props/jerrycan.glb 512
+          x planter_box_01 "*" assets/models/props/planter.glb 512
+          printf "Props and dock from Poly Haven (CC0 1.0) https://polyhaven.com\n" > assets/models/props/LICENSE.txt
+          ls -la assets/models/props assets/models/dock.glb; du -sh assets/models/props
+      - name: Commit
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add assets/models/props assets/models/dock.glb
+          git commit -m "CC0 props and wooden dock from Poly Haven" || exit 0
+          git push
