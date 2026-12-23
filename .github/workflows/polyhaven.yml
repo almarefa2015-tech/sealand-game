@@ -1,0 +1,61 @@
+name: Fetch Poly Haven CC0 models
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ph:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 4.2 LTS
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libxkbcommon0 libsm6 >/dev/null
+          wget -q https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz
+          tar xf blender-4.2.3-linux-x64.tar.xz
+          echo "$PWD/blender-4.2.3-linux-x64" >> $GITHUB_PATH
+      - name: List candidate models
+        run: |
+          curl -s "https://api.polyhaven.com/assets?t=models" -o /tmp/all.json
+          python3 - <<'EOF'
+          import json
+          a=json.load(open('/tmp/all.json'))
+          keys=['container','house','hut','cabin','shed','building','facade','pier','dock','fort','tower','tank','kiosk','stall','booth','crane','boat','buoy','lamp','generator','aircon','barrel','umbrella','table','chair','bench','solar','antenna','greenhouse','coop','net']
+          hit=[k for k,v in a.items() if any(x in (k+' '+' '.join(v.get('tags',[]))+' '+' '.join(v.get('categories',[]))).lower() for x in keys)]
+          print(len(hit)); open('/tmp/ids.txt','w').write('\n'.join(sorted(hit)))
+          EOF
+          wc -l /tmp/ids.txt
+      - name: Download thumbnails + glTF 1k, export glb
+        run: |
+          mkdir -p ph/thumbs ph/glb
+          while read id; do
+            curl -sf "https://cdn.polyhaven.com/asset_img/thumbs/$id.png?width=384&height=384" -o "ph/thumbs/$id.png" || true
+          done < /tmp/ids.txt
+          ls ph/thumbs | wc -l
+          for id in modular_urban_apartments_facade modular_factory_facade modular_wooden_pier modular_fort_01 lifebuoy Barrel_01 propane_tank street_lamp_01 flood_lights portable_generator exterior_aircon_unit rusty_corrugated_iron modular_electricity_poles; do
+            python3 - "$id" <<'EOF'
+          import json,sys,urllib.request,os
+          id=sys.argv[1]
+          f=json.load(urllib.request.urlopen(f"https://api.polyhaven.com/files/{id}"))
+          g=f['gltf']['1k']['gltf']
+          d=f"/tmp/g/{id}"; os.makedirs(d,exist_ok=True)
+          urllib.request.urlretrieve(g['url'], f"{d}/{id}.gltf")
+          for rel,info in g.get('include',{}).items():
+              p=os.path.join(d,rel); os.makedirs(os.path.dirname(p),exist_ok=True); urllib.request.urlretrieve(info['url'],p)
+          print('ok',id)
+          EOF
+            blender -b --factory-startup --python-expr "import bpy,sys;bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.gltf(filepath='/tmp/g/$id/$id.gltf');bpy.ops.export_scene.gltf(filepath='ph/glb/$id.glb',export_format='GLB');print('EXPORTED $id')" 2>&1 | grep -E "EXPORTED|Error" | head -3
+          done
+          printf "Models and thumbnails from Poly Haven (CC0) https://polyhaven.com\n" > ph/LICENSE.txt
+          du -sh ph/glb; ls -la ph/glb
+      - name: Push to ph branch
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git checkout --orphan ph
+          git rm -rqf --cached . >/dev/null
+          git add ph
+          git commit -qm "Poly Haven candidates"
+          git push -f origin ph
