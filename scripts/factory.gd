@@ -256,10 +256,51 @@ static func load_glb(model: String, fit: float, align_top: float = NAN) -> Node3
 
 # ---------------------------------------------------------------- public
 
+## Places a small CC0 prop from res://assets/models/props/<name>.glb (fit = longest side).
+## Does nothing if the prop file is missing, so the game still runs without it.
+static func prop(parent: Node3D, name: String, fit: float, pos: Vector3, rot_y: float = 0.0) -> Node3D:
+	var m := load_glb("props/" + name, fit)
+	if m == null:
+		return null
+	m.position = pos
+	m.rotation.y = rot_y
+	parent.add_child(m)
+	return m
+
+
+## Little props next to some buildings so they look lived in.
+static func _extras(type: String, g: Node3D) -> void:
+	match type:
+		"rest":
+			prop(g, "cafe_set", 1.5, Vector3(2.45, 0, 1.2), 0.4)
+			prop(g, "cafe_set", 1.5, Vector3(2.45, 0, -1.2), -0.3)
+		"house":
+			prop(g, "aircon", 0.8, Vector3(2.05, 0, 0.9), -PI / 2)
+			prop(g, "planter", 0.9, Vector3(-2.2, 0, 1.6))
+		"hotel":
+			prop(g, "aircon", 0.8, Vector3(2.0, 0, -1.0), -PI / 2)
+			prop(g, "picnic", 1.7, Vector3(-2.35, 0, 1.4), PI / 2)
+		"farm":
+			prop(g, "planter", 0.9, Vector3(2.35, 0, 1.6))
+			prop(g, "planter", 0.9, Vector3(2.35, 0, 0.5))
+		"fuel":
+			prop(g, "jerrycan", 0.4, Vector3(2.3, 0, 1.2), 0.3)
+			prop(g, "jerrycan", 0.4, Vector3(2.5, 0, 0.7), -0.4)
+			prop(g, "barrel", 0.62, Vector3(2.35, 0, -1.3))
+		"fish":
+			prop(g, "plastic_crate", 0.5, Vector3(2.3, 0, 1.3))
+			prop(g, "plastic_crate", 0.5, Vector3(2.3, 0.36, 1.3), 0.2)
+		"solar":
+			prop(g, "generator", 0.7, Vector3(2.3, 0, -1.4), PI / 2)
+
+
 static func make(type: String) -> Node3D:
 	var model := load_glb(type, float(FIT.get(type, 3.6)))
 	if model != null:
-		return model
+		var holder := Node3D.new()
+		holder.add_child(model)
+		_extras(type, holder)
+		return holder
 	var g := Node3D.new()
 	match type:
 		"solar": _solar(g)
@@ -273,6 +314,7 @@ static func make(type: String) -> Node3D:
 		"hotel": _hotel(g)
 		"guard": _guard(g)
 		"cabin": _cabin(g)
+	_extras(type, g)
 	return g
 
 
@@ -342,7 +384,8 @@ static func make_platform() -> Node3D:
 				rod(g, pole + Vector3(0, 4.2, 0), pole + Vector3(-cx * 0.7, 4.2, -cz * 0.7), 0.05, stl)
 				box(g, Vector3(0.45, 0.25, 0.3), pole + Vector3(-cx * 0.7, 4.0, -cz * 0.7), _hex("fff2c8"), {"emit": 1.6})
 			else:
-				ring(g, 0.2, 0.36, c + Vector3(cx * 0.45, 0.9, 0), _mat(_hex("e8542b"), {"rough": 0.6}), Vector3(0, 0, PI / 2))
+				if prop(g, "lifebuoy", 0.75, c + Vector3(cx * 0.45, 0.55, 0), PI / 2) == null:
+					ring(g, 0.2, 0.36, c + Vector3(cx * 0.45, 0.9, 0), _mat(_hex("e8542b"), {"rough": 0.6}), Vector3(0, 0, PI / 2))
 
 	# steel stair down one tower to a boat landing just above the sea
 	var land := Vector3(-4.3, -0.9, half + 1.0)
@@ -367,6 +410,24 @@ static func make_platform() -> Node3D:
 	rod(g, cr + Vector3(0, 1.6, 0), cr + Vector3(1.0, 3.6, -1.0), 0.06, yel)
 	rod(g, cr + Vector3(1.85, 3.85, -1.85), cr + Vector3(1.85, 1.6, -1.85), 0.012, _mat(_hex("222222")))
 	box(g, Vector3(0.18, 0.25, 0.12), cr + Vector3(1.85, 1.35, -1.85), _hex("333333"), {"metal": 0.7})
+	# deck clutter between the building plots (CC0 props, skipped if missing)
+	var e := half - 0.75
+	for i in 3:
+		prop(g, "barrel", 0.62, Vector3(3.0 + i * 0.68, y0, -e + (0.25 if i == 1 else 0.0)), i * 0.7)
+	prop(g, "barrel", 0.62, Vector3(3.35, y0 + 0.9, -e + 0.05), 1.1)
+	prop(g, "propane", 0.36, Vector3(-3.0, y0, -e), 0.0)
+	prop(g, "propane", 0.36, Vector3(-3.45, y0, -e + 0.1), 0.8)
+	prop(g, "generator", 0.75, Vector3(e - 0.1, y0, 3.15), PI / 2)
+	prop(g, "crate", 0.8, Vector3(-e + 0.1, y0, -3.15), 0.1)
+	prop(g, "crate", 0.8, Vector3(-e + 0.15, y0 + 0.62, -3.1), -0.25)
+	prop(g, "plastic_crate", 0.5, Vector3(-e + 0.1, y0, 3.0), 0.0)
+	prop(g, "plastic_crate", 0.5, Vector3(-e + 0.1, y0, 3.6), 0.3)
+	prop(g, "jerrycan", 0.4, Vector3(3.3, y0, e - 0.2), 0.5)
+	prop(g, "lamp", 0.55, Vector3(-3.15, y0, e), 0.0)
+	prop(g, "lamp", 0.55, Vector3(3.15, y0, -e + 1.6), 0.0)
+	# navigation buoys floating around the fort
+	prop(g, "buoy", 1.5, Vector3(15.0, -0.55, 9.0), 0.3)
+	prop(g, "buoy", 1.5, Vector3(-14.0, -0.55, -12.0), 1.7)
 	# pipe runs along two edges
 	for k in [0.0, 0.25]:
 		rod(g, Vector3(-half + 1.0, y0 + 0.18 + k, half - 0.55), Vector3(half - 1.0, y0 + 0.18 + k, half - 0.55), 0.09, stl)
