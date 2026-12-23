@@ -439,13 +439,20 @@ static func make_dock_cell() -> Node3D:
 	var model := load_glb("dock", Data.CELL - 0.2)
 	if model != null:
 		return model
+	# steel pontoon: plated deck like the fort, rusty skirt, floats and fenders
 	var g := Node3D.new()
 	var s := Data.CELL - 0.2
-	box(g, Vector3(s, 0.5, s), Vector3.ZERO, _hex("8b6b43"), {"rough": 0.9})
-	var o := s * 0.5 - 0.5
+	box(g, Vector3(s, 0.3, s), Vector3(0, 0.1, 0), Color.WHITE, {"mat": tex("metal_plate", Color(0.8, 0.82, 0.78), 1.6, 0.5)})
+	var skirt := tex("green_metal_rust", Color(0.75, 0.8, 0.78), 2.0, 0.4)
+	for sgn in [-1.0, 1.0]:
+		box(g, Vector3(s + 0.08, 0.5, 0.1), Vector3(0, -0.15, sgn * (s * 0.5 + 0.02)), Color.WHITE, {"mat": skirt})
+		box(g, Vector3(0.1, 0.5, s + 0.08), Vector3(sgn * (s * 0.5 + 0.02), -0.15, 0), Color.WHITE, {"mat": skirt})
+	var o := s * 0.5 - 0.6
 	for a in [-1.0, 1.0]:
 		for b in [-1.0, 1.0]:
-			cyl(g, 0.4, 0.7, Vector3(a * o, -0.2, b * o), _hex("2f6fb0"))
+			cyl(g, 0.45, 0.8, Vector3(a * o, -0.85, b * o), Color.WHITE, {"mat": tex("rusty_metal_02", Color(0.3, 0.33, 0.36), 1.0, 0.6)})
+	for a in [-1.0, 1.0]:
+		ring(g, 0.18, 0.34, Vector3(a * (s * 0.5 + 0.22), -0.05, 0), rubber(), Vector3(PI / 2, PI / 2, 0))
 	return g
 
 
