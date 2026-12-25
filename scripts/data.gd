@@ -7,6 +7,7 @@ const GRID_LIMIT := 4      # how far the city may expand from the centre
 const DAY_LENGTH := 150.0  # seconds for one full day/night cycle
 
 static var BUILDINGS := {
+	"cabin": {"name": Loc.t("العشة"), "cost": 0, "desc": Loc.t("بيت المهندس، أول حاجة تتبني")},
 	"dock": {"name": Loc.t("توسيع"), "cost": 40, "desc": Loc.t("رصيف عائم جديد جنب أي مساحة موجودة")},
 	"solar": {"name": Loc.t("طاقة شمسية"), "cost": 30, "desc": Loc.t("+2.5 كهربا")},
 	"desal": {"name": Loc.t("تحلية مية"), "cost": 60, "desc": Loc.t("+3 مية، بياخد 2 كهربا")},
@@ -23,10 +24,11 @@ static var BUILDINGS := {
 
 ## Seconds each building takes to go up (0 = instant). Speed-ups cost gems.
 const BUILD_TIME := {
+	# rising ladder: 15 s for the first build, up to 24 h for the hotel
 	"dock": 0, "bulldoze": 0,
-	"solar": 15, "desal": 30, "farm": 45, "house": 60,
-	"coop": 120, "fish": 180, "guard": 240,
-	"fuel": 420, "rest": 600, "hotel": 1200,
+	"cabin": 15, "solar": 120, "desal": 600, "farm": 1800, "house": 3600,
+	"coop": 7200, "fish": 14400, "guard": 21600,
+	"fuel": 28800, "rest": 43200, "hotel": 86400,
 }
 
 ## Gem packs for the shop (Google Play product ids, filled in when billing is set up).
@@ -37,6 +39,6 @@ static var GEM_PACKS := [
 ]
 
 const ORDER := [
-	"dock", "solar", "desal", "farm", "coop", "fish",
+	"cabin", "dock", "solar", "desal", "farm", "coop", "fish",
 	"house", "fuel", "rest", "hotel", "guard", "bulldoze",
 ]

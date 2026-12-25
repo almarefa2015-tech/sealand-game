@@ -26,15 +26,19 @@ func _initialize() -> void:
 	main.sel_tool = "hotel"
 	main._act(Vector2i(1, 1))
 	check("locked building refused", main.cells[Vector2i(1, 1)]["type"] == "")
-	main.sel_tool = "solar"
+	check("platform starts empty", main.cells[Vector2i(0, 0)]["type"] == "")
+	main.sel_tool = "cabin"
+	main._act(Vector2i(0, 0))
+	main._refresh_ui()
+	check("cabin under construction", main.cells[Vector2i(0, 0)].has("done_at") and main.quests.index == 0)
 	main._act(Vector2i(1, 1))
-	main._refresh_ui()
-	check("solar under construction", main.cells[Vector2i(1, 1)].has("done_at") and main.quests.index == 0)
+	check("only one cabin", main.cells[Vector2i(1, 1)]["type"] == "")
 	var g0: int = main.eco.gems
-	main.construction._speed_up(Vector2i(1, 1))
-	check("speed-up costs gems", main.eco.gems < g0 and not main.cells[Vector2i(1, 1)].has("done_at"))
+	main.construction._speed_up(Vector2i(0, 0))
+	check("speed-up costs gems", main.eco.gems < g0 and not main.cells[Vector2i(0, 0)].has("done_at"))
 	main._refresh_ui()
-	check("quest 1 completes", main.quests.index == 1 and main.quests.is_unlocked("desal"))
+	check("quest 1 completes", main.quests.index == 1 and main.quests.is_unlocked("solar"))
+	check("time ladder", main.construction.duration("solar") == 120.0 and main.construction.duration("hotel") == 86400.0)
 	main._act(Vector2i(1, 1))
 	main.quests.unlock_all()
 	main.eco.coins = 100000.0

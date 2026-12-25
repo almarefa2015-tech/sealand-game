@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bwiuvyhf2gwjw"
+path="res://.godot/imported/fish_texture_diffuse.jpg-b3b06bf1096ed08822f68022bc1c4a92.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "00e51d54491cd06f3283592bd48142f1"
+}
+
+[deps]
+
+source_file="res://assets/models/fish_texture_diffuse.jpg"
+dest_files=["res://.godot/imported/fish_texture_diffuse.jpg-b3b06bf1096ed08822f68022bc1c4a92.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

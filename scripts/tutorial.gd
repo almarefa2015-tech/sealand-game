@@ -19,7 +19,9 @@ static var STORY := [
 	Loc.t("والدول الكبيرة مش هتسيبنا في حالنا. لازم نصمد."),
 	Loc.t("أهلاً بيك في سيلاند."),
 ]
-static var CAPTAIN := Loc.t("القبطان")
+static var CAPTAIN := Loc.t("المهندس")
+const VOICE_DIR := "res://assets/voice/"
+var voice: AudioStreamPlayer
 
 var main
 var step := ""
@@ -94,26 +96,28 @@ func _go(s: String) -> void:
 	task_label.visible = false
 	hand.visible = false
 	dim.visible = false
-	skip_btn.visible = s in ["orbit", "zoom"]
+	skip_btn.visible = s in ["hello", "orbit", "zoom", "build"]
 	match s:
 		"story":
 			slide = 0
 			_show_slide()
 		"hello":
 			_say([
-				Loc.t("أهلاً بيك يا ريّس! أنا القبطان، وهكون معاك خطوة بخطوة."),
-				Loc.t("المنصة دي بتاعتنا دلوقتي. هنحولها لدولة حقيقية وسط البحر."),
+				["hello1", Loc.t("أهلاً بيك يا ريّس! أنا المهندس، وهكون معاك خطوة بخطوة.")],
+				["hello2", Loc.t("المنصة دي فاضية دلوقتي. هنبنيها مع بعض لحد ما تبقى مدينة وسط البحر.")],
 			], "orbit")
 		"orbit":
 			_yaw0 = main.cam_yaw
 			_task(Loc.t("اسحب بصباعك على الشاشة عشان تلف حوالين المنصة"))
+			play_voice("orbit")
 		"zoom":
 			_dist0 = main.cam_dist
 			_task(Loc.t("قرّب وبعّد بصباعين (أو بعجلة الماوس)"))
+			play_voice("zoom")
 		"build":
 			_say([
-				Loc.t("ممتاز! أول حاجة محتاجينها هي الكهربا."),
-				Loc.t("اتبع المهام اللي فوق، وأنا هشاورلك على كل حاجة."),
+				["build1", Loc.t("ممتاز! أول حاجة محتاجينها مكان نقعد فيه.")],
+				["build2", Loc.t("اختار العشة من تحت، ودوس على أي مكان فاضي في المنصة. وأنا هشاورلك على كل حاجة.")],
 			], "done")
 		"done":
 			visible = false
@@ -138,6 +142,9 @@ func _next_line() -> void:
 	dim.visible = true
 	bubble.visible = true
 	bubble_name.text = CAPTAIN
+	if item is Array:
+		play_voice(str(item[0]))
+		item = item[1]
 	bubble_text.text = str(item)
 	bubble_text.visible_ratio = 0.0
 	_t = 0.0
@@ -288,7 +295,7 @@ func _build() -> void:
 	bubble_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bubble_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	bubble_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cap := STORY_DIR + "captain.png"
+	var cap := STORY_DIR + "engineer.png"
 	if ResourceLoader.exists(cap):
 		bubble_portrait.texture = load(cap)
 		hb.add_child(bubble_portrait)
@@ -320,10 +327,18 @@ func _build() -> void:
 	task_label.offset_top = 40.0
 	task_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	task_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	task_label.add_theme_font_size_override("font_size", 30)
-	task_label.add_theme_color_override("font_color", Color(1, 1, 1))
-	task_label.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.15))
-	task_label.add_theme_constant_override("outline_size", 10)
+	task_label.add_theme_font_size_override("font_size", 32)
+	task_label.add_theme_color_override("font_color", main.C_IVORY)
+	task_label.add_theme_color_override("font_outline_color", Color(main.C_SAPPHIRE, 0.9))
+	task_label.add_theme_constant_override("outline_size", 6)
+	task_label.add_theme_color_override("font_shadow_color", Color(main.C_CYAN, 0.55))
+	task_label.add_theme_constant_override("shadow_outline_size", 14)
+	var ts: StyleBoxFlat = main._neon_style(false, false, 22)
+	ts.content_margin_left = 28
+	ts.content_margin_right = 28
+	ts.content_margin_top = 14
+	ts.content_margin_bottom = 14
+	task_label.add_theme_stylebox_override("normal", ts)
 	task_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	task_label.visible = false
 	add_child(task_label)
@@ -338,7 +353,11 @@ func _build() -> void:
 	skip_btn.add_theme_stylebox_override("normal", main._neon_style())
 	skip_btn.add_theme_stylebox_override("hover", main._neon_style(false, true))
 	skip_btn.add_theme_stylebox_override("pressed", main._neon_style(true))
-	skip_btn.pressed.connect(func(): _go("zoom" if step == "orbit" else "build"))
+	skip_btn.pressed.connect(func():
+		main.guide_off = true
+		if voice:
+			voice.stop()
+		_go("done"))
 	skip_btn.visible = false
 	add_child(skip_btn)
 
@@ -392,3 +411,18 @@ func _build() -> void:
 	story_bar.offset_bottom = -18.0
 	story_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	story_layer.add_child(story_bar)
+
+
+## Plays a recorded voice line from res://assets/voice/<id>.(ogg|mp3|wav) if it exists.
+func play_voice(id: String) -> void:
+	if main.guide_off:
+		return
+	if voice == null:
+		voice = AudioStreamPlayer.new()
+		add_child(voice)
+	for ext in ["ogg", "mp3", "wav"]:
+		var p := "%s%s.%s" % [VOICE_DIR, id, ext]
+		if ResourceLoader.exists(p):
+			voice.stream = load(p)
+			voice.play()
+			return

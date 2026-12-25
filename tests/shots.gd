@@ -35,12 +35,12 @@ func _initialize() -> void:
 
 	# first look at the guided start: quest panel and the pointing hand
 	main._on_new_game()
-	main.sel_tool = "bulldoze"
 	main.cam_yaw = 0.9
 	main.cam_pitch = 0.5
 	set_time(0.5)
 	main.tutorial.slide_t = 3.0
 	await snap("0a_tut_story")
+	main.tutorial.visible = true
 	main.tutorial._go("hello")
 	main.tutorial._t = 99.0
 	await snap("0a_tut_captain")

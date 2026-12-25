@@ -5,6 +5,8 @@ extends RefCounted
 
 # type: a building id, "dock" (expansion cells), "pop" or "day".
 static var LIST := [
+	{"type": "cabin", "n": 1, "reward": 30, "unlock": ["solar"], "tool": "cabin",
+		"text": Loc.t("ابنِ العشة اللي هتقعد فيها"), "tip": Loc.t("دوس على أي مكان فاضي في المنصة")},
 	{"type": "solar", "n": 1, "reward": 30, "unlock": ["desal"], "tool": "solar",
 		"text": Loc.t("ابنِ لوح طاقة شمسية"), "tip": Loc.t("دوس على أي مكان فاضي في المنصة")},
 	{"type": "desal", "n": 1, "reward": 40, "unlock": ["farm"], "tool": "desal",
@@ -34,7 +36,7 @@ static var LIST := [
 ]
 
 var index := 0
-var unlocked := {"solar": true}
+var unlocked := {"cabin": true}
 
 
 func done() -> bool:

@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://5mhwclbkvj0d"
+path="res://.godot/imported/fish_texture_metallic-texture_roughness.jpg-24b79141d82675553d9aa54ef93c6f15.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "8beb716a5324f7cae2a2fc7de8b1dda2"
+}
+
+[deps]
+
+source_file="res://assets/models/fish_texture_metallic-texture_roughness.jpg"
+dest_files=["res://.godot/imported/fish_texture_metallic-texture_roughness.jpg-24b79141d82675553d9aa54ef93c6f15.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

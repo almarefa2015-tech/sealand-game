@@ -45,7 +45,9 @@ var cam_pitch := 0.6
 var cam_dist := 62.0
 
 # input
-var sel_tool := "solar"
+var sel_tool := "cabin"
+var guide_off := false   # player pressed "skip" on the guide
+var _voiced_quest := -1
 var _press_pos := Vector2.ZERO
 var _dragged := false
 
@@ -257,8 +259,7 @@ func _reset_city() -> void:
 	for x in range(-1, 2):
 		for z in range(-1, 2):
 			_add_cell(Vector2i(x, z), true)
-	_build(Vector2i(0, 0), "cabin")
-	cells[Vector2i(0, 0)]["fixed"] = true
+	sel_tool = "cabin"
 
 
 func _add_cell(c: Vector2i, is_plat: bool) -> Dictionary:
@@ -282,6 +283,13 @@ func _build(c: Vector2i, type: String) -> void:
 	(cell["node"] as Node3D).add_child(b)
 	cell["bld"] = b
 	cell["type"] = type
+
+
+func _has_cabin() -> bool:
+	for c in cells:
+		if cells[c]["type"] == "cabin":
+			return true
+	return false
 
 
 func _counts() -> Dictionary:
@@ -323,6 +331,8 @@ func _act(c: Vector2i) -> void:
 	if not quests.is_unlocked(sel_tool):
 		_toast(Loc.t("المبنى ده لسه مقفول، كمّل المهام"))
 		return
+	if sel_tool == "cabin" and _has_cabin():
+		return
 	if not _valid(c):
 		if sel_tool == "dock":
 			_toast(Loc.t("مينفعش توسع هنا"))
@@ -348,6 +358,8 @@ func _act(c: Vector2i) -> void:
 	else:
 		_build(c, sel_tool)
 		construction.start(c, cells[c])
+		if sel_tool == "cabin":
+			cells[c]["fixed"] = true
 		if cells[c].has("done_at") and not FileAccess.file_exists("user://speed_tip"):
 			var tf := FileAccess.open("user://speed_tip", FileAccess.WRITE)
 			if tf:
@@ -1105,7 +1117,11 @@ func _update_quest_ui(stats: Dictionary) -> void:
 
 func _update_pointer() -> void:
 	var want := false
-	if state == State.PLAYING and not quests.done() and not popup.visible and not tutorial.active():
+	if state == State.PLAYING and not quests.done() and not tutorial.active() and not guide_off \
+			and _voiced_quest != quests.index:
+		_voiced_quest = quests.index
+		tutorial.play_voice("q%d" % (quests.index + 1))
+	if state == State.PLAYING and not quests.done() and not popup.visible and not tutorial.active() and not guide_off:
 		var tool_id := str(quests.current()["tool"])
 		if tool_id != "" and sel_tool != tool_id and tool_buttons.has(tool_id):
 			var b: Button = tool_buttons[tool_id]
@@ -1130,7 +1146,7 @@ func _refresh_ui() -> void:
 	stat_labels["day"].text = "%d" % (1 + int(play_time / Data.DAY_LENGTH))
 	for id in tool_buttons:
 		var b: Button = tool_buttons[id]
-		b.visible = quests.is_unlocked(id)
+		b.visible = quests.is_unlocked(id) and not (id == "cabin" and _has_cabin())
 		b.modulate.a = 0.5 if float(Data.BUILDINGS[id]["cost"]) > eco.coins else 1.0
 	_update_quest_ui(_quest_stats())
 	var def: Dictionary = Data.BUILDINGS[sel_tool]
