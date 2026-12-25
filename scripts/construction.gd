@@ -146,7 +146,7 @@ func _make_card(c: Vector2i, type: String) -> void:
 	title.text = Loc.t("جاري بناء %s") % Data.BUILDINGS[type]["name"]
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	title.add_theme_color_override("font_color", Color(0.22, 0.82, 1.0))
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(title)
 
@@ -182,7 +182,7 @@ func _make_card(c: Vector2i, type: String) -> void:
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.3, 0.85, 1.0)
+	fill.bg_color = Color(0.08, 0.33, 0.95)
 	fill.set_corner_radius_all(6)
 	var back := StyleBoxFlat.new()
 	back.bg_color = Color(0, 0, 0, 0.55)

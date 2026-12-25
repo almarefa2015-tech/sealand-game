@@ -270,7 +270,7 @@ func _build() -> void:
 	bubble.offset_left = -330.0
 	bubble.offset_right = 330.0
 	var bs: StyleBoxFlat = main._neon_style(false, false, 18)
-	bs.bg_color = Color(0.97, 0.95, 0.88, 0.97)
+	bs.bg_color = Color(0.96, 0.93, 0.86, 0.97)
 	bs.set_content_margin_all(14)
 	bubble.add_theme_stylebox_override("panel", bs)
 	bubble.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -294,7 +294,7 @@ func _build() -> void:
 		hb.add_child(bubble_portrait)
 	bubble_name = Label.new()
 	bubble_name.add_theme_font_size_override("font_size", 20)
-	bubble_name.add_theme_color_override("font_color", Color(0.75, 0.32, 0.12))
+	bubble_name.add_theme_color_override("font_color", Color(0.08, 0.33, 0.95))
 	bubble_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(bubble_name)
 	bubble_text = Label.new()

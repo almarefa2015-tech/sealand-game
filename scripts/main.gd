@@ -711,11 +711,17 @@ func _load() -> bool:
 
 # ============================================================== ui
 
-func _panel_style(color: Color = Color(0.035, 0.1, 0.14, 0.78), radius: int = 10) -> StyleBoxFlat:
+# Blue Morpho palette: electric sapphire, morpho cyan, charcoal black, pearl ivory
+const C_SAPPHIRE := Color(0.08, 0.33, 0.95)
+const C_CYAN := Color(0.22, 0.82, 1.0)
+const C_CHARCOAL := Color(0.055, 0.06, 0.075)
+const C_IVORY := Color(0.96, 0.93, 0.86)
+
+func _panel_style(color: Color = Color(0.055, 0.06, 0.075, 0.82), radius: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
 	s.set_corner_radius_all(radius)
-	s.border_color = Color(1, 1, 1, 0.16)
+	s.border_color = Color(0.22, 0.82, 1.0, 0.35)
 	s.set_border_width_all(1)
 	s.set_content_margin_all(8)
 	return s
@@ -724,13 +730,13 @@ func _panel_style(color: Color = Color(0.035, 0.1, 0.14, 0.78), radius: int = 10
 ## Glossy neon tile: dark glass body, bright cyan outline and a soft purple glow.
 func _neon_style(selected: bool = false, hover: bool = false, radius: int = 14) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.1, 0.07, 0.24, 0.92) if selected else Color(0.03, 0.06, 0.14, 0.86)
+	s.bg_color = Color(0.05, 0.16, 0.45, 0.94) if selected else Color(C_CHARCOAL, 0.88)
 	if hover:
 		s.bg_color = s.bg_color.lightened(0.12)
 	s.set_corner_radius_all(radius)
-	s.border_color = Color(1.0, 0.82, 0.3) if selected else Color(0.25, 0.78, 1.0, 0.95)
+	s.border_color = C_IVORY if selected else Color(C_CYAN, 0.95)
 	s.set_border_width_all(2)
-	s.shadow_color = Color(0.62, 0.25, 1.0, 0.75 if selected else 0.45)
+	s.shadow_color = Color(C_SAPPHIRE, 0.8 if selected else 0.5)
 	s.shadow_size = 9 if selected else 6
 	s.set_content_margin_all(6)
 	s.content_margin_top = 5
@@ -778,8 +784,8 @@ func _build_ui() -> void:
 		var l := Label.new()
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_color_override("font_color", Color(0.9, 0.97, 1.0))
-		l.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.15))
+		l.add_theme_color_override("font_color", C_IVORY)
+		l.add_theme_color_override("font_outline_color", C_CHARCOAL)
 		l.add_theme_constant_override("outline_size", 4)
 		hb.add_child(l)
 		hb.add_child(ic)
@@ -838,10 +844,10 @@ func _build_ui() -> void:
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.add_theme_constant_override("icon_max_width", 40)
 		b.add_theme_font_size_override("font_size", 14)
-		b.add_theme_color_override("font_color", Color(0.86, 0.95, 1.0))
-		b.add_theme_color_override("font_pressed_color", Color(1.0, 0.9, 0.55))
-		b.add_theme_color_override("font_hover_pressed_color", Color(1.0, 0.9, 0.55))
-		b.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.15))
+		b.add_theme_color_override("font_color", C_IVORY)
+		b.add_theme_color_override("font_pressed_color", C_CYAN)
+		b.add_theme_color_override("font_hover_pressed_color", C_CYAN)
+		b.add_theme_color_override("font_outline_color", C_CHARCOAL)
 		b.add_theme_constant_override("outline_size", 4)
 		b.add_theme_stylebox_override("normal", _neon_style())
 		b.add_theme_stylebox_override("hover", _neon_style(false, true))
@@ -856,7 +862,7 @@ func _build_ui() -> void:
 
 	# --- quest panel (top centre, under the resources)
 	quest_panel = PanelContainer.new()
-	quest_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.05, 0.13, 0.2, 0.88), 14))
+	quest_panel.add_theme_stylebox_override("panel", _panel_style(Color(C_CHARCOAL, 0.88), 14))
 	quest_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	quest_panel.offset_top = 76.0
 	quest_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -869,13 +875,15 @@ func _build_ui() -> void:
 	quest_title = Label.new()
 	quest_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	quest_title.add_theme_font_size_override("font_size", 20)
-	quest_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	quest_title.add_theme_color_override("font_color", C_CYAN)
 	qv.add_child(quest_title)
 	quest_bar = ProgressBar.new()
 	quest_bar.custom_minimum_size = Vector2(0, 22)
 	quest_bar.show_percentage = false
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.35, 0.85, 0.4)
+	fill.bg_color = C_SAPPHIRE
+	fill.border_color = C_CYAN
+	fill.set_border_width_all(1)
 	fill.set_corner_radius_all(8)
 	var back := StyleBoxFlat.new()
 	back.bg_color = Color(0, 0, 0, 0.5)
@@ -898,7 +906,7 @@ func _build_ui() -> void:
 	# --- "new feature unlocked" popup
 	popup = _make_overlay(Color(0.0, 0.03, 0.06, 0.6))
 	var pvb := popup.get_child(0).get_child(0) as VBoxContainer
-	_overlay_label(pvb, Loc.t("ميزة جديدة اتفتحت!"), 44, Color(1.0, 0.85, 0.35))
+	_overlay_label(pvb, Loc.t("ميزة جديدة اتفتحت!"), 44, C_CYAN)
 	popup_label = _overlay_label(pvb, "", 30)
 	var pok := _overlay_button(pvb, Loc.t("تمام"))
 	pok.pressed.connect(func(): popup.visible = false)
@@ -917,10 +925,10 @@ func _build_ui() -> void:
 	_build_shop(root)
 
 	# --- start screen
-	start_screen = _make_overlay(Color(0.02, 0.07, 0.1, 0.55))
+	start_screen = _make_overlay(Color(0.03, 0.04, 0.08, 0.62))
 	var vb := start_screen.get_child(0).get_child(0) as VBoxContainer
-	_overlay_label(vb, Loc.t("سيلاند"), 110)
-	_overlay_label(vb, Loc.t("مدينة وسط البحر"), 28, Color(0.95, 0.72, 0.29))
+	_overlay_label(vb, Loc.t("سيلاند"), 110, C_IVORY)
+	_overlay_label(vb, Loc.t("مدينة وسط البحر"), 28, C_CYAN)
 	var story := _overlay_label(vb, Loc.t("1967. منصة حربية قديمة مهجورة في المياه الدولية، ومفيش دولة بتملكها. خدها، صلّحها، ووسّعها بأرصفة عائمة. ازرع، ربّي دواجن وسمك، واخدم السفن العابرة. وخد بالك من العواصف ومن عيون الدول ومن المرتزقة."), 18)
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size = Vector2(560, 0)
@@ -935,7 +943,7 @@ func _build_ui() -> void:
 	over_screen = _make_overlay(Color(0.02, 0.05, 0.08, 0.8))
 	var vb2 := over_screen.get_child(0).get_child(0) as VBoxContainer
 	_overlay_label(vb2, Loc.t("انتهت المدينة"), 72)
-	over_label = _overlay_label(vb2, "", 28, Color(0.95, 0.72, 0.29))
+	over_label = _overlay_label(vb2, "", 28, C_CYAN)
 	_overlay_label(vb2, Loc.t("السكان مشيوا بعد ما الأكل أو المية خلصت."), 18)
 	var again := _overlay_button(vb2, Loc.t("ابدأ من جديد"))
 	again.pressed.connect(_on_new_game)
@@ -977,9 +985,11 @@ func _overlay_button(parent: Control, text: String) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(260, 56)
 	b.add_theme_font_size_override("font_size", 22)
-	b.add_theme_stylebox_override("normal", _panel_style(Color(0.82, 0.38, 0.23), 14))
-	b.add_theme_stylebox_override("hover", _panel_style(Color(0.9, 0.45, 0.28), 14))
-	b.add_theme_stylebox_override("pressed", _panel_style(Color(0.7, 0.3, 0.18), 14))
+	b.add_theme_color_override("font_color", C_IVORY)
+	b.add_theme_stylebox_override("normal", _neon_style(false, false, 16))
+	b.add_theme_stylebox_override("hover", _neon_style(false, true, 16))
+	b.add_theme_stylebox_override("pressed", _neon_style(true, false, 16))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	parent.add_child(b)
 	return b
 
@@ -1130,7 +1140,7 @@ func _toast(msg: String) -> void:
 func _build_shop(root: Control) -> void:
 	shop = _make_overlay(Color(0.0, 0.03, 0.08, 0.75))
 	var vb := shop.get_child(0).get_child(0) as VBoxContainer
-	_overlay_label(vb, Loc.t("متجر الجواهر"), 44, Color(0.45, 0.9, 1.0))
+	_overlay_label(vb, Loc.t("متجر الجواهر"), 44, C_CYAN)
 	_overlay_label(vb, Loc.t("الجواهر بتخلّص البناء على طول"), 20)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
