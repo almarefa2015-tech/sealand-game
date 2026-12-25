@@ -744,6 +744,20 @@ func _neon_style(selected: bool = false, hover: bool = false, radius: int = 14) 
 	return s
 
 
+## Selected building: soft ivory ring with a sapphire glow behind the tile art.
+func _sel_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(C_SAPPHIRE, 0.25)
+	s.set_corner_radius_all(18)
+	s.border_color = C_IVORY
+	s.set_border_width_all(2)
+	s.shadow_color = Color(C_CYAN, 0.7)
+	s.shadow_size = 10
+	s.set_content_margin_all(2)
+	s.anti_aliasing = true
+	return s
+
+
 func _icon(name: String) -> Texture2D:
 	var p := "res://assets/icons/%s.png" % name
 	return load(p) if ResourceLoader.exists(p) else null
@@ -779,7 +793,7 @@ func _build_ui() -> void:
 		ic.texture = _icon(key)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.custom_minimum_size = Vector2(30, 30)
+		ic.custom_minimum_size = Vector2(44, 44)
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var l := Label.new()
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -787,8 +801,9 @@ func _build_ui() -> void:
 		l.add_theme_color_override("font_color", C_IVORY)
 		l.add_theme_color_override("font_outline_color", C_CHARCOAL)
 		l.add_theme_constant_override("outline_size", 4)
-		hb.add_child(l)
 		hb.add_child(ic)
+		hb.add_child(l)
+		l.add_theme_font_size_override("font_size", 17)
 		pc.add_child(hb)
 		hud.add_child(pc)
 		stat_labels[key] = l
@@ -836,23 +851,24 @@ func _build_ui() -> void:
 		b.button_group = group
 		b.focus_mode = Control.FOCUS_NONE
 		var cost := int(def["cost"])
-		b.text = str(def["name"]) if cost == 0 else "%s\n%d" % [def["name"], cost]
-		b.custom_minimum_size = Vector2(86, 92)
+		b.text = "" if cost == 0 else str(cost)
+		b.tooltip_text = str(def["name"])
+		b.custom_minimum_size = Vector2(84, 100)
 		b.icon = _icon(id)
 		b.expand_icon = false
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.add_theme_constant_override("icon_max_width", 40)
+		b.add_theme_constant_override("icon_max_width", 78)
 		b.add_theme_font_size_override("font_size", 14)
 		b.add_theme_color_override("font_color", C_IVORY)
 		b.add_theme_color_override("font_pressed_color", C_CYAN)
 		b.add_theme_color_override("font_hover_pressed_color", C_CYAN)
 		b.add_theme_color_override("font_outline_color", C_CHARCOAL)
 		b.add_theme_constant_override("outline_size", 4)
-		b.add_theme_stylebox_override("normal", _neon_style())
-		b.add_theme_stylebox_override("hover", _neon_style(false, true))
-		b.add_theme_stylebox_override("pressed", _neon_style(true))
-		b.add_theme_stylebox_override("hover_pressed", _neon_style(true, true))
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("pressed", _sel_style())
+		b.add_theme_stylebox_override("hover_pressed", _sel_style())
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		b.pressed.connect(_select_tool.bind(id))
 		if id == sel_tool:
@@ -1104,14 +1120,14 @@ func _refresh_ui() -> void:
 	_check_quests()
 	var counts := _counts()
 	var cap := eco.capacity(counts)
-	stat_labels["coins"].text = Loc.t("الفلوس\n%d") % int(eco.coins)
-	stat_labels["gems"].text = Loc.t("جواهر  +\n%d") % eco.gems
-	stat_labels["food"].text = Loc.t("الأكل %d\n%+.1f") % [int(eco.food), eco.rate_food]
-	stat_labels["water"].text = Loc.t("المية %d\n%+.1f") % [int(eco.water), eco.rate_water]
-	stat_labels["energy"].text = Loc.t("الكهربا %d\n%+.1f") % [int(eco.energy), eco.rate_energy]
-	stat_labels["pop"].text = Loc.t("السكان\n%d/%d") % [eco.pop, cap]
-	stat_labels["att"].text = Loc.t("اهتمام الدول\n%d%%") % int(eco.attention)
-	stat_labels["day"].text = Loc.t("اليوم\n%d") % (1 + int(play_time / Data.DAY_LENGTH))
+	stat_labels["coins"].text = "%d" % int(eco.coins)
+	stat_labels["gems"].text = "%d  +" % eco.gems
+	stat_labels["food"].text = "%d\n%+.1f" % [int(eco.food), eco.rate_food]
+	stat_labels["water"].text = "%d\n%+.1f" % [int(eco.water), eco.rate_water]
+	stat_labels["energy"].text = "%d\n%+.1f" % [int(eco.energy), eco.rate_energy]
+	stat_labels["pop"].text = "%d/%d" % [eco.pop, cap]
+	stat_labels["att"].text = "%d%%" % int(eco.attention)
+	stat_labels["day"].text = "%d" % (1 + int(play_time / Data.DAY_LENGTH))
 	for id in tool_buttons:
 		var b: Button = tool_buttons[id]
 		b.visible = quests.is_unlocked(id)
