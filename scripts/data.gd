@@ -22,6 +22,17 @@ static var BUILDINGS := {
 	"bulldoze": {"name": Loc.t("هدم"), "cost": 0, "desc": Loc.t("هدم مبنى واسترجاع نص التكلفة")},
 }
 
+## Buildings shown locked in the build bar until the expansion update (about a month after launch).
+static var COMING_SOON := {
+	"platform2": Loc.t("منصة تانية"),
+	"casino": Loc.t("كازينو"),
+	"dive": Loc.t("مدرسة غطس"),
+	"school": Loc.t("مدرسة"),
+	"hospital": Loc.t("مستشفى"),
+	"gym": Loc.t("صالة رياضية"),
+}
+const SOON_ORDER := ["platform2", "casino", "dive", "school", "hospital", "gym"]
+
 ## Seconds each building takes to go up (0 = instant). Speed-ups cost gems.
 const BUILD_TIME := {
 	# rising ladder: 15 s for the first build, up to 24 h for the hotel

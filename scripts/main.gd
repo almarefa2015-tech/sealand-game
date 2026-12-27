@@ -859,11 +859,19 @@ func _build_ui() -> void:
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(hint_label)
 
+	# the bar scrolls sideways so the locked "coming soon" buildings fit after the real ones
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.custom_minimum_size = Vector2(0, 104)
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	bar.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(row)
+	scroll.add_child(row)
 
 	var group := ButtonGroup.new()
 	for id in Data.ORDER:
@@ -897,6 +905,27 @@ func _build_ui() -> void:
 			b.button_pressed = true
 		row.add_child(b)
 		tool_buttons[id] = b
+
+	for id in Data.SOON_ORDER:
+		var lb := Button.new()
+		lb.focus_mode = Control.FOCUS_NONE
+		lb.text = Loc.t("قريباً")
+		lb.tooltip_text = str(Data.COMING_SOON[id])
+		lb.custom_minimum_size = Vector2(84, 100)
+		lb.icon = _icon(id)
+		lb.expand_icon = false
+		lb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		lb.add_theme_constant_override("icon_max_width", 78)
+		lb.add_theme_font_size_override("font_size", 13)
+		lb.add_theme_color_override("font_color", C_CYAN)
+		lb.add_theme_color_override("font_outline_color", C_CHARCOAL)
+		lb.add_theme_constant_override("outline_size", 4)
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			lb.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+		lb.modulate = Color(0.55, 0.6, 0.7, 0.85)
+		lb.pressed.connect(_soon_tapped.bind(id))
+		row.add_child(lb)
 
 	# --- quest panel (top centre, under the resources)
 	quest_panel = PanelContainer.new()
@@ -1072,6 +1101,10 @@ func _start_playing() -> void:
 	popup.visible = false
 	cam_dist = 62.0
 	_refresh_ui()
+
+
+func _soon_tapped(id: String) -> void:
+	_toast(Loc.t("%s مقفول 🔒 هيتفتح في التحديث الجاي") % str(Data.COMING_SOON[id]))
 
 
 func _select_tool(id: String) -> void:
