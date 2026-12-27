@@ -269,8 +269,19 @@ static func prop(parent: Node3D, name: String, fit: float, pos: Vector3, rot_y: 
 
 
 ## Little props next to some buildings so they look lived in.
+## Wooden pier on the platform edge where trade boats tie up (Rodin model).
+static func make_pier() -> Node3D:
+	return load_glb("pier", 5.6, 0.85)
+
+
 static func _extras(type: String, g: Node3D) -> void:
 	match type:
+		"guard":
+			var tank := load_glb("tank", 1.9)
+			if tank != null:
+				tank.position = Vector3(2.35, 0, 1.2)
+				tank.rotation.y = -PI / 2
+				g.add_child(tank)
 		"rest":
 			prop(g, "cafe_set", 1.5, Vector3(2.45, 0, 1.2), 0.4)
 			prop(g, "cafe_set", 1.5, Vector3(2.45, 0, -1.2), -0.3)
@@ -457,7 +468,10 @@ static func make_dock_cell() -> Node3D:
 
 
 static func make_ship(merc: bool) -> Node3D:
-	var model := load_glb("ship_merc" if merc else "ship", 7.0)
+	var name := "ship_merc" if merc else "ship"
+	if not merc and randf() < 0.5 and ResourceLoader.exists(MODEL_DIR + "boat_trade.glb"):
+		name = "boat_trade"
+	var model := load_glb(name, 6.0 if name == "boat_trade" else 7.0)
 	if model != null:
 		return model
 	var g := Node3D.new()

@@ -46,7 +46,8 @@ var cam_dist := 62.0
 
 # input
 var sel_tool := "cabin"
-var guide_off := false   # player pressed "skip" on the guide
+var guide_off := false
+var pier: Node3D = null   # player pressed "skip" on the guide
 var _voiced_quest := -1
 var _press_pos := Vector2.ZERO
 var _dragged := false
@@ -157,6 +158,11 @@ func _build_world() -> void:
 
 	# the old gas platform
 	world.add_child(Factory.make_platform())
+	pier = Factory.make_pier()
+	if pier:
+		pier.position = Vector3(Data.CELL * 1.5 + 2.7, 0.0, 0.0)
+		pier.rotation.y = PI / 2
+		world.add_child(pier)
 
 	# camera
 	camera = Camera3D.new()
@@ -256,6 +262,8 @@ func _reset_city() -> void:
 	next_ship = 10.0
 	next_storm = 80.0
 	next_coup = 420.0 + randf() * 180.0
+	if pier:
+		pier.visible = true
 	for x in range(-1, 2):
 		for z in range(-1, 2):
 			_add_cell(Vector2i(x, z), true)
@@ -267,6 +275,8 @@ func _add_cell(c: Vector2i, is_plat: bool) -> Dictionary:
 	g.position = Vector3(c.x * Data.CELL, 0.0, c.y * Data.CELL)
 	if not is_plat:
 		g.add_child(Factory.make_dock_cell())
+		if pier and c == Vector2i(2, 0):
+			pier.visible = false
 	world.add_child(g)
 	var cell := {
 		"node": g, "plat": is_plat, "type": "", "fixed": false,
