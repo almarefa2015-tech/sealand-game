@@ -109,11 +109,11 @@ func _go(s: String) -> void:
 		"orbit":
 			_yaw0 = main.cam_yaw
 			_task(Loc.t("اسحب بصباعك على الشاشة عشان تلف حوالين المنصة"))
-			play_voice("orbit")
+			play_voice("orbit", Loc.t("اسحب بصباعك على الشاشة عشان تلف حوالين المنصة"))
 		"zoom":
 			_dist0 = main.cam_dist
 			_task(Loc.t("قرّب وبعّد بصباعين (أو بعجلة الماوس)"))
-			play_voice("zoom")
+			play_voice("zoom", Loc.t("قرّب وبعّد بصباعين (أو بعجلة الماوس)"))
 		"build":
 			_say([
 				["build1", Loc.t("ممتاز! أول حاجة محتاجينها مكان نقعد فيه.")],
@@ -143,7 +143,7 @@ func _next_line() -> void:
 	bubble.visible = true
 	bubble_name.text = CAPTAIN
 	if item is Array:
-		play_voice(str(item[0]))
+		play_voice(str(item[0]), str(item[1]))
 		item = item[1]
 	bubble_text.text = str(item)
 	bubble_text.visible_ratio = 0.0
@@ -413,16 +413,33 @@ func _build() -> void:
 	story_layer.add_child(story_bar)
 
 
-## Plays a recorded voice line from res://assets/voice/<id>.(ogg|mp3|wav) if it exists.
-func play_voice(id: String) -> void:
+## Plays the engineer's line in the phone's language:
+## res://assets/voice/<lang>/<id>.(ogg|mp3|wav) (recorded voices: ar, en),
+## otherwise the phone's own text-to-speech reads `text` in that language.
+func play_voice(id: String, text: String = "") -> void:
 	if main.guide_off:
 		return
 	if voice == null:
 		voice = AudioStreamPlayer.new()
 		add_child(voice)
-	for ext in ["ogg", "mp3", "wav"]:
-		var p := "%s%s.%s" % [VOICE_DIR, id, ext]
-		if ResourceLoader.exists(p):
-			voice.stream = load(p)
-			voice.play()
-			return
+	voice.stop()
+	DisplayServer.tts_stop()
+	var lang := Loc.lang()
+	for dir in ["%s%s/" % [VOICE_DIR, lang], VOICE_DIR if lang == "ar" else ""]:
+		if dir == "":
+			continue
+		for ext in ["ogg", "mp3", "wav"]:
+			var p := "%s%s.%s" % [dir, id, ext]
+			if ResourceLoader.exists(p):
+				voice.stream = load(p)
+				voice.play()
+				return
+	if text != "":
+		_tts(text, lang)
+
+
+func _tts(text: String, lang: String) -> void:
+	var voices := DisplayServer.tts_get_voices_for_language(lang)
+	if voices.is_empty():
+		return
+	DisplayServer.tts_speak(text, voices[0])

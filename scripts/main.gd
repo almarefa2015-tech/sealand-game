@@ -1163,7 +1163,8 @@ func _update_pointer() -> void:
 	if state == State.PLAYING and not quests.done() and not tutorial.active() and not guide_off \
 			and _voiced_quest != quests.index:
 		_voiced_quest = quests.index
-		tutorial.play_voice("q%d" % (quests.index + 1))
+		var qd := quests.current()
+		tutorial.play_voice("q%d" % (quests.index + 1), "%s. %s" % [qd.get("text", ""), qd.get("tip", "")])
 	if state == State.PLAYING and not quests.done() and not popup.visible and not tutorial.active() and not guide_off:
 		var tool_id := str(quests.current()["tool"])
 		if tool_id != "" and sel_tool != tool_id and tool_buttons.has(tool_id):
