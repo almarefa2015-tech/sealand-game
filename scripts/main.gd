@@ -641,6 +641,40 @@ func _update_ghost(pos: Vector2) -> void:
 	mat.albedo_color = Color(0.33, 1.0, 0.53, 0.5) if _valid(c) else Color(1.0, 0.33, 0.27, 0.5)
 
 
+var _touches := {}
+var _pinch_d := 0.0
+var _pinching := false
+
+
+## Two-finger pinch zoom on phones (Android sends raw touches, not magnify gestures).
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_touches[st.index] = st.position
+		else:
+			_touches.erase(st.index)
+		if _touches.size() >= 2:
+			_pinching = true
+			_dragged = true
+			_pinch_d = _pinch_distance()
+		elif _touches.is_empty():
+			_pinching = false
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		_touches[sd.index] = sd.position
+		if _touches.size() >= 2 and state == State.PLAYING:
+			var d := _pinch_distance()
+			if _pinch_d > 10.0 and d > 10.0:
+				cam_dist = clampf(cam_dist * _pinch_d / d, 20.0, 140.0)
+			_pinch_d = d
+
+
+func _pinch_distance() -> float:
+	var pts: Array = _touches.values()
+	return (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -649,7 +683,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mb.pressed:
 					_press_pos = mb.position
 					_dragged = false
-				elif not _dragged:
+				elif not _dragged and not _pinching:
 					_act(_cell_at(mb.position))
 			MOUSE_BUTTON_WHEEL_UP:
 				cam_dist = clampf(cam_dist * 0.92, 20.0, 140.0)
@@ -661,7 +695,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var left: bool = (mm.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
 		if left and mm.position.distance_to(_press_pos) > 6.0:
 			_dragged = true
-		if orbit_btn or (left and _dragged):
+		if _pinching:
+			pass
+		elif orbit_btn or (left and _dragged):
 			cam_yaw -= mm.relative.x * 0.006
 			cam_pitch = clampf(cam_pitch + mm.relative.y * 0.005, 0.15, 1.35)
 		else:
