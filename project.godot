@@ -10,6 +10,7 @@ config/name="Sealand"
 config/description="Survival and city-building game inspired by the true story of Sealand."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://icon.png"
 
 [display]
 
