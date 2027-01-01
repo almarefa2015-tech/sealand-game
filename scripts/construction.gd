@@ -223,7 +223,7 @@ func _make_card(c: Vector2i, type: String) -> void:
 	vb.add_child(btn)
 
 	var ad_btn := Button.new()
-	ad_btn.text = Loc.t("📺 شاهد إعلان  -30 د")
+	ad_btn.text = Loc.t("شاهد إعلان  -30 د")
 	ad_btn.add_theme_font_size_override("font_size", 15)
 	ad_btn.add_theme_stylebox_override("normal", main._neon_style(true, false, 10))
 	ad_btn.add_theme_stylebox_override("hover", main._neon_style(true, true, 10))
