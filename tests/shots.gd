@@ -114,3 +114,4 @@ func _initialize() -> void:
 
 	print("SHOTS DONE")
 	quit(0)
+# refresh screenshots of the current build
