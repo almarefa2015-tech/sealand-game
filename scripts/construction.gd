@@ -48,6 +48,7 @@ func start(c: Vector2i, cell: Dictionary, done_at: float = -1.0) -> void:
 	cell["done_at"] = done_at if done_at > 0.0 else now() + dur
 	if cell["bld"] != null:
 		(cell["bld"] as Node3D).visible = false
+	_make_site(cell)
 	_make_card(c, str(cell["type"]))
 
 
@@ -55,7 +56,67 @@ func building(cell: Dictionary) -> bool:
 	return cell.has("done_at")
 
 
+## Visible work site while a building goes up: striped pad, corner posts, a crane arm.
+func _make_site(cell: Dictionary) -> void:
+	var g: Node3D = cell["node"]
+	if g == null or cell.has("site"):
+		return
+	var site := Node3D.new()
+	site.position.y = 0.85
+	var yel := StandardMaterial3D.new()
+	yel.albedo_color = Color(1.0, 0.75, 0.1)
+	var blk := StandardMaterial3D.new()
+	blk.albedo_color = Color(0.12, 0.12, 0.12)
+	var half := Data.CELL * 0.5 - 1.0
+	var pad := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(half * 2.0, 0.12, half * 2.0)
+	pad.mesh = pm
+	pad.material_override = yel
+	pad.position.y = 0.06
+	site.add_child(pad)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var post := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.22, 2.4, 0.22)
+			post.mesh = bm
+			post.material_override = blk if (sx * sz) > 0.0 else yel
+			post.position = Vector3(sx * half, 1.2, sz * half)
+			site.add_child(post)
+	for sz in [-1.0, 1.0]:
+		var rail := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(half * 2.0, 0.14, 0.14)
+		rail.mesh = rm
+		rail.material_override = yel
+		rail.position = Vector3(0, 1.9, sz * half)
+		site.add_child(rail)
+	var arm := MeshInstance3D.new()
+	var am := BoxMesh.new()
+	am.size = Vector3(0.16, 0.16, half * 2.2)
+	arm.mesh = am
+	arm.material_override = blk
+	arm.position = Vector3(0, 3.0, 0)
+	site.add_child(arm)
+	var mast := MeshInstance3D.new()
+	var mm := BoxMesh.new()
+	mm.size = Vector3(0.2, 3.0, 0.2)
+	mast.mesh = mm
+	mast.material_override = blk
+	mast.position = Vector3(0, 1.5, half * 0.0)
+	site.add_child(mast)
+	g.add_child(site)
+	cell["site"] = site
+	var tw := site.create_tween().set_loops()
+	tw.tween_property(arm, "rotation:y", 0.5, 2.0)
+	tw.tween_property(arm, "rotation:y", -0.5, 2.0)
+
+
 func cancel(c: Vector2i, cell: Dictionary) -> void:
+	if cell.has("site"):
+		(cell["site"] as Node3D).queue_free()
+		cell.erase("site")
 	cell.erase("done_at")
 	cell.erase("dur")
 	if cards.has(c):

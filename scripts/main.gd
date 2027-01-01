@@ -20,6 +20,8 @@ var water_mat: ShaderMaterial
 var camera: Camera3D
 var rain: GPUParticles3D
 var ghost: MeshInstance3D
+var slots: Node3D
+var _slots_key := ""
 
 # grid
 var cells := {}   # Vector2i -> Dictionary {node, plat, type, fixed, ph, bld}
@@ -189,6 +191,8 @@ func _build_world() -> void:
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.visible = false
 	add_child(ghost)
+	slots = Node3D.new()
+	add_child(slots)
 
 
 func _make_rain() -> GPUParticles3D:
@@ -203,14 +207,14 @@ func _make_rain() -> GPUParticles3D:
 	pm.gravity = Vector3(0, -10, 0)
 	p.process_material = pm
 	var streak := BoxMesh.new()
-	streak.size = Vector3(0.025, 0.8, 0.025)
+	streak.size = Vector3(0.015, 0.5, 0.015)
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_color = Color(0.8, 0.88, 0.95, 0.55)
+	sm.albedo_color = Color(0.8, 0.88, 0.95, 0.22)
 	streak.material = sm
 	p.draw_pass_1 = streak
-	p.amount = 5000
+	p.amount = 1500
 	p.lifetime = 1.1
 	p.position = Vector3(0, 28, 0)
 	p.visibility_aabb = AABB(Vector3(-45, -40, -45), Vector3(90, 50, 90))
@@ -1150,6 +1154,60 @@ func _select_tool(id: String) -> void:
 	_refresh_ui()
 
 
+## Shows a pad on every spot where the selected building can go, so the player never
+## has to guess. For "expand" the pads sit on the free water cells next to the city.
+func _refresh_slots() -> void:
+	if slots == null:
+		return
+	var list: Array = []
+	if state == State.PLAYING and sel_tool != "bulldoze" and quests.is_unlocked(sel_tool):
+		if sel_tool == "dock":
+			for x in range(-Data.GRID_LIMIT, Data.GRID_LIMIT + 1):
+				for z in range(-Data.GRID_LIMIT, Data.GRID_LIMIT + 1):
+					if _valid(Vector2i(x, z)):
+						list.append(Vector2i(x, z))
+		else:
+			for c in cells:
+				if _valid(c):
+					list.append(c)
+	var key := sel_tool + str(list)
+	if key == _slots_key:
+		return
+	_slots_key = key
+	for n in slots.get_children():
+		n.queue_free()
+	var col := Color(0.3, 0.75, 1.0) if sel_tool == "dock" else Color(0.33, 1.0, 0.5)
+	for c in list:
+		var pad := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(Data.CELL - 1.2, 0.06, Data.CELL - 1.2)
+		pad.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(col.r, col.g, col.b, 0.28)
+		pad.material_override = m
+		pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pad.position = Vector3(c.x * Data.CELL, 0.85 if sel_tool != "dock" else 0.3, c.y * Data.CELL)
+		slots.add_child(pad)
+		# bright frame so the spot reads clearly from above
+		for sgn in [-1.0, 1.0]:
+			for horiz in [true, false]:
+				var edge := MeshInstance3D.new()
+				var em := BoxMesh.new()
+				var len := Data.CELL - 1.2
+				em.size = Vector3(len, 0.08, 0.14) if horiz else Vector3(0.14, 0.08, len)
+				edge.mesh = em
+				var emat := StandardMaterial3D.new()
+				emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				emat.albedo_color = col
+				edge.material_override = emat
+				edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var off: float = sgn * (len * 0.5)
+				edge.position = Vector3(0, 0.03, off) if horiz else Vector3(off, 0.03, 0)
+				pad.add_child(edge)
+
+
 func _quest_stats() -> Dictionary:
 	var d := _counts()
 	var docks := 0
@@ -1260,6 +1318,7 @@ func _update_pointer() -> void:
 
 
 func _refresh_ui() -> void:
+	_refresh_slots()
 	_check_quests()
 	var counts := _counts()
 	var cap := eco.capacity(counts)
