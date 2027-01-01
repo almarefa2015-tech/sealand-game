@@ -248,7 +248,8 @@ static func load_glb(model: String, fit: float, align_top: float = NAN) -> Node3
 	if not is_nan(align_top):
 		y_off = align_top / k - (bb.position.y + bb.size.y)
 	inst.position += Vector3(-(bb.position.x + bb.size.x * 0.5), y_off, -(bb.position.z + bb.size.z * 0.5))
-	_tone_materials(inst)
+	if model != "solar":
+		_tone_materials(inst, TINTS.get(model, Color.WHITE))
 	var holder := Node3D.new()
 	holder.scale = Vector3.ONE * k
 	holder.add_child(inst)
@@ -257,7 +258,14 @@ static func load_glb(model: String, fit: float, align_top: float = NAN) -> Node3
 
 ## Rodin exports have a baked (emissive) look that reads frosty/washed out next to the
 ## lit scene. Tone the emission down, drop the chrome sheen and let scene light shape them.
-static func _tone_materials(n: Node) -> void:
+const TINTS := {
+	"hotel": Color(1.0, 0.82, 0.62), "house": Color(1.0, 0.68, 0.55),
+	"coop": Color(1.0, 0.85, 0.5), "farm": Color(0.7, 1.0, 0.7),
+	"cabin": Color(0.75, 0.9, 1.0), "fuel": Color(1.0, 0.75, 0.6),
+}
+
+
+static func _tone_materials(n: Node, tone: Color = Color.WHITE) -> void:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		var sh := load("res://scripts/model_toon.gdshader") as Shader
@@ -271,10 +279,10 @@ static func _tone_materials(n: Node) -> void:
 					m.set_shader_parameter("albedo_tex", sm.albedo_texture)
 				else:
 					m.set_shader_parameter("albedo_tex", _white_tex())
-				m.set_shader_parameter("tint", sm.albedo_color)
+				m.set_shader_parameter("tint", sm.albedo_color * tone)
 				mi.set_surface_override_material(i, m)
 	for c in n.get_children():
-		_tone_materials(c)
+		_tone_materials(c, tone)
 
 
 static var _wt: ImageTexture
