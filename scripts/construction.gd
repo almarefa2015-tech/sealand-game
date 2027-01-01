@@ -84,6 +84,19 @@ func _finish(c: Vector2i, cell: Dictionary) -> void:
 	main._save()
 
 
+func _watch_ad(c: Vector2i) -> void:
+	Ads.show_rewarded(main, func():
+		if not main.cells.has(c):
+			return
+		var cell: Dictionary = main.cells[c]
+		if not building(cell):
+			return
+		cell["done_at"] = float(cell["done_at"]) - Ads.REWARD_SECONDS
+		if float(cell["done_at"]) <= now():
+			_finish(c, cell)
+		main._save())
+
+
 func _speed_up(c: Vector2i) -> void:
 	if not main.cells.has(c):
 		return
@@ -208,6 +221,17 @@ func _make_card(c: Vector2i, type: String) -> void:
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.pressed.connect(_speed_up.bind(c))
 	vb.add_child(btn)
+
+	var ad_btn := Button.new()
+	ad_btn.text = Loc.t("📺 شاهد إعلان  -30 د")
+	ad_btn.add_theme_font_size_override("font_size", 15)
+	ad_btn.add_theme_stylebox_override("normal", main._neon_style(true, false, 10))
+	ad_btn.add_theme_stylebox_override("hover", main._neon_style(true, true, 10))
+	ad_btn.add_theme_stylebox_override("pressed", main._neon_style(true, true, 10))
+	ad_btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	ad_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+	ad_btn.pressed.connect(_watch_ad.bind(c))
+	vb.add_child(ad_btn)
 
 	add_child(root)
 	cards[c] = {"root": root, "bar": bar, "time": time, "btn": btn}
