@@ -248,10 +248,31 @@ static func load_glb(model: String, fit: float, align_top: float = NAN) -> Node3
 	if not is_nan(align_top):
 		y_off = align_top / k - (bb.position.y + bb.size.y)
 	inst.position += Vector3(-(bb.position.x + bb.size.x * 0.5), y_off, -(bb.position.z + bb.size.z * 0.5))
+	_tone_materials(inst)
 	var holder := Node3D.new()
 	holder.scale = Vector3.ONE * k
 	holder.add_child(inst)
 	return holder
+
+
+## Rodin exports have a baked (emissive) look that reads frosty/washed out next to the
+## lit scene. Tone the emission down, drop the chrome sheen and let scene light shape them.
+static func _tone_materials(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var src := mi.get_active_material(i)
+			if src is StandardMaterial3D:
+				var m := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+				if m.emission_enabled:
+					m.emission_energy_multiplier = 0.45
+				m.metallic = minf(m.metallic, 0.15)
+				m.metallic_specular = 0.25
+				m.roughness = maxf(m.roughness, 0.7)
+				m.albedo_color = m.albedo_color * Color(1.12, 1.08, 1.0)
+				mi.set_surface_override_material(i, m)
+	for c in n.get_children():
+		_tone_materials(c)
 
 
 # ---------------------------------------------------------------- public
