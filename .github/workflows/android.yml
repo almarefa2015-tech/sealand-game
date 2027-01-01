@@ -3,19 +3,42 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ["scripts/**", "scenes/**", "assets/**", "project.godot", "export_presets.cfg", ".github/workflows/android.yml"]
+    branches: [main, ads]
+    paths: ["android_plugin/**", "addons/**", "scripts/**", "scenes/**", "assets/**", "project.godot", "export_presets.cfg", ".github/workflows/android.yml"]
 
 permissions:
   contents: write
 
 jobs:
+  ads-plugin:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+      - name: Build RoyalAds AAR
+        run: gradle -p android_plugin assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: royalads-aar
+          path: android_plugin/build/outputs/aar/RoyalAds-release.aar
+
   apk:
+    needs: ads-plugin
     runs-on: ubuntu-22.04
     container:
       image: barichello/godot-ci:4.3
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: royalads-aar
+          path: addons/royal_ads/bin
       - name: Setup templates and debug key
         run: |
           mkdir -p ~/.local/share/godot/export_templates/
@@ -29,6 +52,12 @@ jobs:
             printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "/root/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$SDK" "$JAVA_DIR" > "$d/editor_settings-4.3.tres"
           done
           ls /root/debug.keystore || keytool -genkeypair -v -keystore /root/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Install Android gradle build template
+        run: |
+          mkdir -p android/build
+          unzip -q -o ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d android/build
+          echo -n "4.3.stable" > android/.build_version
+          touch android/build/.gdignore
       - name: Export APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /root/debug.keystore

@@ -82,6 +82,7 @@ var popup_label: Label
 
 
 func _ready() -> void:
+	Ads.setup()
 	randomize()
 	_build_world()
 	_build_ui()
