@@ -73,6 +73,7 @@ var pointer: HandPointer
 var tutorial: Tutorial
 var construction: Construction
 var shop: Control
+var rate_box: Control
 var gem_label: Label
 var popup: Control
 var popup_label: Label
@@ -1026,6 +1027,7 @@ func _build_ui() -> void:
 	root.add_child(construction)
 	root.move_child(construction, 0)
 	_build_shop(root)
+	_build_rate(root)
 
 	# --- start screen
 	start_screen = _make_overlay(Color(0.03, 0.04, 0.08, 0.62))
@@ -1175,6 +1177,51 @@ func _check_quests() -> void:
 		popup_label.text = Loc.t("اتفتح: ") + Loc.t("، ").join(names)
 		popup.visible = true
 	_save()
+	if quests.index >= 3:
+		_maybe_ask_rating()
+
+
+const RATE_FLAG := "user://rated.flag"
+
+
+func _maybe_ask_rating() -> void:
+	if FileAccess.file_exists(RATE_FLAG) or rate_box == null:
+		return
+	var f := FileAccess.open(RATE_FLAG, FileAccess.WRITE)
+	if f != null:
+		f.store_string("1")
+	rate_box.visible = true
+
+
+func _build_rate(root: Control) -> void:
+	rate_box = _make_overlay(Color(0.0, 0.03, 0.08, 0.75))
+	var vb := rate_box.get_child(0).get_child(0) as VBoxContainer
+	_overlay_label(vb, Loc.t("عجبتك اللعبة؟"), 44, C_CYAN)
+	_overlay_label(vb, Loc.t("تقييمك بيساعدنا نكمل ونضيف مباني جديدة"), 20)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	vb.add_child(row)
+	for n in range(1, 6):
+		var b := Button.new()
+		b.text = "%d ★" % n
+		b.custom_minimum_size = Vector2(90, 80)
+		b.add_theme_font_size_override("font_size", 26)
+		b.add_theme_stylebox_override("normal", _neon_style())
+		b.add_theme_stylebox_override("hover", _neon_style(false, true))
+		b.add_theme_stylebox_override("pressed", _neon_style(true))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.pressed.connect(func():
+			rate_box.visible = false
+			if n >= 4:
+				OS.shell_open("https://play.google.com/store/apps/details?id=com.nilesafe.sealand")
+			else:
+				_toast(Loc.t("شكرًا! هنحسّن اللعبة")))
+		row.add_child(b)
+	var later := _overlay_button(vb, Loc.t("بعدين"))
+	later.pressed.connect(func(): rate_box.visible = false)
+	rate_box.visible = false
+	root.add_child(rate_box)
 
 
 func _update_quest_ui(stats: Dictionary) -> void:
