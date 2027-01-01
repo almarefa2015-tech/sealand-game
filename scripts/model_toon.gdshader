@@ -2,9 +2,9 @@ shader_type spatial;
 // Re-grades Rodin textures: the baked maps are pale and frosty, so push saturation and contrast.
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
-uniform float sat = 1.75;
-uniform float contrast = 1.35;
-uniform float darken = 0.78;
+uniform float sat = 1.6;
+uniform float contrast = 1.2;
+uniform float darken = 0.92;
 
 void fragment() {
 	vec3 c = texture(albedo_tex, UV).rgb * tint.rgb;
